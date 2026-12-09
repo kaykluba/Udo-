@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="udoBg" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5E4CE6" />
+      <stop offset="55%" stop-color="#7B6DF6" />
+      <stop offset="100%" stop-color="#2FC4F5" />
+    </linearGradient>
+    <radialGradient id="udoGlow" cx="50%" cy="42%" r="54%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.34" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#udoBg)" />
+  <circle cx="256" cy="236" r="196" fill="url(#udoGlow)" />
+  <path
+    d="M256 122C210 180 184 226 184 272C184 316 216 350 256 350C296 350 328 316 328 272C328 226 302 180 256 122Z"
+    fill="#FFFFFF"
+    fill-opacity="0.95"
+  />
+  <path
+    d="M170 218C146 254 146 306 184 334C202 348 226 354 248 352C214 334 194 298 194 260C194 244 186 228 170 218Z"
+    fill="#FFFFFF"
+    fill-opacity="0.72"
+  />
+  <path
+    d="M342 218C366 254 366 306 328 334C310 348 286 354 264 352C298 334 318 298 318 260C318 244 326 228 342 218Z"
+    fill="#FFFFFF"
+    fill-opacity="0.72"
+  />
+  <circle cx="256" cy="390" r="14" fill="#FFE28A" />
+</svg>

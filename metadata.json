@@ -1,0 +1,6 @@
+{
+  "name": "AnonymouNation",
+  "description": "A free, open-source Zen, wellness, and personal transformation sanctuary supported by voluntary community donations.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

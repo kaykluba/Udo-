@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Udo — Breath, Sound &amp; Calm Wellness Sanctuary</title>
+    <meta
+      name="description"
+      content="Udo is a calm, free, open-source sanctuary for guided breathing, restorative soundscapes, yoga, meditation, sleep support, and gentle habit care."
+    />
+    <meta name="theme-color" content="#5E4CE6" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Udo" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <meta property="og:title" content="Udo — Breath, Sound &amp; Calm Wellness Sanctuary" />
+    <meta
+      property="og:description"
+      content="Udo is a calm, free, open-source sanctuary for guided breathing, restorative soundscapes, yoga, meditation, sleep support, and gentle habit care."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        try {
+          var migrated = localStorage.getItem('udo_vibrant_default_v2');
+          var raw =
+            localStorage.getItem('udo_sanctuary_v1') ||
+            localStorage.getItem('anonymounation_sanctuary_v1');
+          if (migrated && raw) {
+            var parsed = JSON.parse(raw);
+            if (parsed && parsed.preferences && parsed.preferences.theme === 'dark') {
+              document.documentElement.classList.add('dark');
+            }
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="bg-[var(--pc-ivory)] text-[var(--pc-charcoal)] antialiased selection:bg-[var(--pc-accent)]/25 selection:text-[var(--pc-charcoal)]">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,627 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  /* ========================================================================
+     1. EARTH — Electric Violet & Zen Daylight (Default Light / Dark)
+     ======================================================================== */
+  :root,
+  html[data-element="earth"] {
+    --pc-plum: #32258F;
+    --pc-lavender: #8B7CF8;
+    --pc-mist: #EAE7FF;
+    --pc-cyan: #22D3EE;
+    --pc-cyan-ink: #0E7490;
+    --pc-ivory: #F4F3FF;
+    --pc-charcoal: #16133B;
+    --pc-muted: #554F7D;
+    --pc-sage: #DDD8FF;
+    --pc-sage-ink: #37299E;
+    --pc-surface: #FFFFFF;
+    --pc-border: rgba(94, 76, 230, 0.14);
+    --pc-gold: #E84A93;
+    --pc-gold-soft: rgba(232, 74, 147, 0.14);
+
+    --pc-action: #5E4CE6;
+    --pc-action-hover: #4A39CC;
+    --pc-action-fg: #FFFFFF;
+    --pc-accent: #C72C79;
+    --pc-accent-soft: rgba(232, 74, 147, 0.14);
+    --pc-hover: rgba(234, 231, 255, 0.78);
+    --pc-active-card: rgba(234, 231, 255, 0.92);
+    --pc-aura-1: rgba(94, 76, 230, 0.18);
+    --pc-aura-2: rgba(31, 164, 245, 0.18);
+
+    --pc-yoga-bg-1: #EAE7FF;
+    --pc-yoga-bg-2: #F4F3FF;
+    --pc-yoga-bg-3: #DCEEFF;
+    --pc-yoga-halo: rgba(94, 76, 230, 0.22);
+    --pc-yoga-mat: #E2DEFF;
+    --pc-yoga-mat-stroke: #5E4CE6;
+    --pc-yoga-leggings: #32258F;
+    --pc-yoga-top: #5E4CE6;
+    --pc-yoga-chair: #554F7D;
+    --pc-yoga-guide: #E84A93;
+    --pc-yoga-label: #48426D;
+
+    --pc-fluid-a: #5E4CE6;
+    --pc-fluid-b: #1FA4F5;
+    --pc-fluid-c: #E84A93;
+    --pc-fluid-card-fg: #FFFFFF;
+  }
+
+  .dark,
+  html.dark[data-element="earth"] {
+    --pc-ivory: #0E0D22;
+    --pc-surface: #181736;
+    --pc-mist: #24224D;
+    --pc-charcoal: #F6F5FF;
+    --pc-muted: #A7A3CF;
+    --pc-border: rgba(184, 169, 255, 0.20);
+    --pc-plum: #32258F;
+    --pc-lavender: #B8A9FF;
+    --pc-cyan: #38BDF8;
+    --pc-cyan-ink: #67E8F9;
+    --pc-sage: #2A275A;
+    --pc-sage-ink: #C4B5FD;
+    --pc-gold: #FF85B3;
+    --pc-gold-soft: rgba(255, 133, 179, 0.18);
+
+    --pc-action: #B8A9FF;
+    --pc-action-hover: #CFC4FF;
+    --pc-action-fg: #12102C;
+    --pc-accent: #FF85B3;
+    --pc-accent-soft: rgba(255, 133, 179, 0.18);
+    --pc-hover: #24224D;
+    --pc-active-card: rgba(36, 34, 77, 0.90);
+    --pc-aura-1: rgba(184, 169, 255, 0.20);
+    --pc-aura-2: rgba(56, 189, 248, 0.18);
+
+    --pc-yoga-bg-1: #161436;
+    --pc-yoga-bg-2: #1E1C46;
+    --pc-yoga-bg-3: #272459;
+    --pc-yoga-halo: rgba(184, 169, 255, 0.20);
+    --pc-yoga-mat: #2C2966;
+    --pc-yoga-mat-stroke: #B8A9FF;
+    --pc-yoga-leggings: #B8A9FF;
+    --pc-yoga-top: #FF85B3;
+    --pc-yoga-chair: #A7A3CF;
+    --pc-yoga-guide: #67E8F9;
+    --pc-yoga-label: #B7B3DB;
+
+    --pc-fluid-a: #3D2FC4;
+    --pc-fluid-b: #126EC9;
+    --pc-fluid-c: #B82E6F;
+    --pc-fluid-card-fg: #FFFFFF;
+  }
+
+  /* ========================================================================
+     2. WATER — Ocean Aurora & Electric Cyan
+     ======================================================================== */
+  html[data-element="water"] {
+    --pc-ivory: #EFF8FF;
+    --pc-surface: #FFFFFF;
+    --pc-mist: #DDF0FF;
+    --pc-charcoal: #0B1F3A;
+    --pc-muted: #405D7E;
+    --pc-border: rgba(11, 122, 227, 0.15);
+    --pc-plum: #0A4B8F;
+    --pc-lavender: #0B7AE3;
+    --pc-cyan: #06B6D4;
+    --pc-cyan-ink: #0369A1;
+    --pc-sage: #CBE9FF;
+    --pc-sage-ink: #0B5596;
+    --pc-gold: #0B7AE3;
+    --pc-gold-soft: rgba(14, 165, 233, 0.16);
+
+    --pc-action: #0B7AE3;
+    --pc-action-hover: #0863BA;
+    --pc-action-fg: #FFFFFF;
+    --pc-accent: #0891B2;
+    --pc-accent-soft: rgba(6, 182, 212, 0.16);
+    --pc-hover: rgba(221, 240, 255, 0.80);
+    --pc-active-card: rgba(221, 240, 255, 0.94);
+    --pc-aura-1: rgba(14, 165, 233, 0.20);
+    --pc-aura-2: rgba(99, 102, 241, 0.16);
+
+    --pc-yoga-bg-1: #DDF0FF;
+    --pc-yoga-bg-2: #EFF8FF;
+    --pc-yoga-bg-3: #CFEAFE;
+    --pc-yoga-halo: rgba(14, 165, 233, 0.22);
+    --pc-yoga-mat: #D3ECFF;
+    --pc-yoga-mat-stroke: #0B7AE3;
+    --pc-yoga-leggings: #0A4B8F;
+    --pc-yoga-top: #0B7AE3;
+    --pc-yoga-chair: #405D7E;
+    --pc-yoga-guide: #06B6D4;
+    --pc-yoga-label: #385575;
+
+    --pc-fluid-a: #0EA5E9;
+    --pc-fluid-b: #2563EB;
+    --pc-fluid-c: #22D3EE;
+    --pc-fluid-card-fg: #FFFFFF;
+  }
+
+  html.dark[data-element="water"] {
+    --pc-ivory: #09182D;
+    --pc-surface: #112440;
+    --pc-mist: #193256;
+    --pc-charcoal: #EEF7FF;
+    --pc-muted: #93B4D6;
+    --pc-border: rgba(92, 225, 255, 0.20);
+    --pc-plum: #0B4B8F;
+    --pc-lavender: #5CE1FF;
+    --pc-cyan: #38BDF8;
+    --pc-cyan-ink: #7DD3FC;
+    --pc-sage: #1B3B63;
+    --pc-sage-ink: #93C5FD;
+    --pc-gold: #5CE1FF;
+    --pc-gold-soft: rgba(92, 225, 255, 0.16);
+
+    --pc-action: #5CE1FF;
+    --pc-action-hover: #82EAFF;
+    --pc-action-fg: #071A30;
+    --pc-accent: #5CE1FF;
+    --pc-accent-soft: rgba(92, 225, 255, 0.16);
+    --pc-hover: #193256;
+    --pc-active-card: rgba(25, 50, 86, 0.90);
+    --pc-aura-1: rgba(92, 225, 255, 0.20);
+    --pc-aura-2: rgba(59, 130, 246, 0.18);
+
+    --pc-yoga-bg-1: #0D203B;
+    --pc-yoga-bg-2: #12294A;
+    --pc-yoga-bg-3: #18365E;
+    --pc-yoga-halo: rgba(92, 225, 255, 0.20);
+    --pc-yoga-mat: #1E3E69;
+    --pc-yoga-mat-stroke: #5CE1FF;
+    --pc-yoga-leggings: #7DD3FC;
+    --pc-yoga-top: #5CE1FF;
+    --pc-yoga-chair: #93B4D6;
+    --pc-yoga-guide: #38BDF8;
+    --pc-yoga-label: #93B4D6;
+
+    --pc-fluid-a: #095C9E;
+    --pc-fluid-b: #1D4ED8;
+    --pc-fluid-c: #0891B2;
+    --pc-fluid-card-fg: #FFFFFF;
+  }
+
+  /* ========================================================================
+     3. AIR — Lilac Prism & Sky Horizon
+     ======================================================================== */
+  html[data-element="air"] {
+    --pc-ivory: #F7F3FF;
+    --pc-surface: #FFFFFF;
+    --pc-mist: #ECE2FF;
+    --pc-charcoal: #1E133D;
+    --pc-muted: #5C4B80;
+    --pc-border: rgba(126, 58, 242, 0.15);
+    --pc-plum: #4C1D95;
+    --pc-lavender: #7E3AF2;
+    --pc-cyan: #60A5FA;
+    --pc-cyan-ink: #4338CA;
+    --pc-sage: #E0D2FE;
+    --pc-sage-ink: #5B21B6;
+    --pc-gold: #7E3AF2;
+    --pc-gold-soft: rgba(126, 58, 242, 0.15);
+
+    --pc-action: #7E3AF2;
+    --pc-action-hover: #6928DB;
+    --pc-action-fg: #FFFFFF;
+    --pc-accent: #9333EA;
+    --pc-accent-soft: rgba(147, 51, 234, 0.15);
+    --pc-hover: rgba(236, 226, 255, 0.80);
+    --pc-active-card: rgba(236, 226, 255, 0.94);
+    --pc-aura-1: rgba(168, 85, 247, 0.20);
+    --pc-aura-2: rgba(96, 165, 250, 0.18);
+
+    --pc-yoga-bg-1: #ECE2FF;
+    --pc-yoga-bg-2: #F7F3FF;
+    --pc-yoga-bg-3: #DFCEFE;
+    --pc-yoga-halo: rgba(126, 58, 242, 0.20);
+    --pc-yoga-mat: #E5D7FF;
+    --pc-yoga-mat-stroke: #7E3AF2;
+    --pc-yoga-leggings: #4C1D95;
+    --pc-yoga-top: #7E3AF2;
+    --pc-yoga-chair: #5C4B80;
+    --pc-yoga-guide: #9333EA;
+    --pc-yoga-label: #524275;
+
+    --pc-fluid-a: #7C3AED;
+    --pc-fluid-b: #A855F7;
+    --pc-fluid-c: #38BDF8;
+    --pc-fluid-card-fg: #FFFFFF;
+  }
+
+  html.dark[data-element="air"] {
+    --pc-ivory: #15122B;
+    --pc-surface: #201C40;
+    --pc-mist: #2B2654;
+    --pc-charcoal: #F6F0FF;
+    --pc-muted: #B6A8D9;
+    --pc-border: rgba(216, 180, 254, 0.20);
+    --pc-plum: #4C1D95;
+    --pc-lavender: #D8B4FE;
+    --pc-cyan: #93C5FD;
+    --pc-cyan-ink: #C4B5FD;
+    --pc-sage: #322B63;
+    --pc-sage-ink: #DDD6FE;
+    --pc-gold: #D8B4FE;
+    --pc-gold-soft: rgba(216, 180, 254, 0.16);
+
+    --pc-action: #D8B4FE;
+    --pc-action-hover: #E6CDFF;
+    --pc-action-fg: #181133;
+    --pc-accent: #D8B4FE;
+    --pc-accent-soft: rgba(216, 180, 254, 0.16);
+    --pc-hover: #2B2654;
+    --pc-active-card: rgba(43, 38, 84, 0.90);
+    --pc-aura-1: rgba(216, 180, 254, 0.18);
+    --pc-aura-2: rgba(147, 197, 253, 0.18);
+
+    --pc-yoga-bg-1: #1A1636;
+    --pc-yoga-bg-2: #211C42;
+    --pc-yoga-bg-3: #2A2454;
+    --pc-yoga-halo: rgba(216, 180, 254, 0.20);
+    --pc-yoga-mat: #342E69;
+    --pc-yoga-mat-stroke: #D8B4FE;
+    --pc-yoga-leggings: #DDD6FE;
+    --pc-yoga-top: #D8B4FE;
+    --pc-yoga-chair: #B6A8D9;
+    --pc-yoga-guide: #93C5FD;
+    --pc-yoga-label: #B6A8D9;
+
+    --pc-fluid-a: #5B21B6;
+    --pc-fluid-b: #7E22CE;
+    --pc-fluid-c: #2563EB;
+    --pc-fluid-card-fg: #FFFFFF;
+  }
+
+  /* ========================================================================
+     4. FIRE — Sunset Rose & Golden Coral
+     ======================================================================== */
+  html[data-element="fire"] {
+    --pc-ivory: #FFF3F7;
+    --pc-surface: #FFFFFF;
+    --pc-mist: #FFE0EC;
+    --pc-charcoal: #360E24;
+    --pc-muted: #78425E;
+    --pc-border: rgba(214, 41, 118, 0.15);
+    --pc-plum: #881337;
+    --pc-lavender: #D62976;
+    --pc-cyan: #F59E0B;
+    --pc-cyan-ink: #B45309;
+    --pc-sage: #FFD2E4;
+    --pc-sage-ink: #9D174D;
+    --pc-gold: #D62976;
+    --pc-gold-soft: rgba(214, 41, 118, 0.14);
+
+    --pc-action: #D62976;
+    --pc-action-hover: #B81F63;
+    --pc-action-fg: #FFFFFF;
+    --pc-accent: #E11D48;
+    --pc-accent-soft: rgba(225, 29, 72, 0.14);
+    --pc-hover: rgba(255, 224, 236, 0.80);
+    --pc-active-card: rgba(255, 224, 236, 0.94);
+    --pc-aura-1: rgba(244, 63, 94, 0.18);
+    --pc-aura-2: rgba(245, 158, 11, 0.18);
+
+    --pc-yoga-bg-1: #FFE0EC;
+    --pc-yoga-bg-2: #FFF3F7;
+    --pc-yoga-bg-3: #FFD1E1;
+    --pc-yoga-halo: rgba(214, 41, 118, 0.20);
+    --pc-yoga-mat: #FFD5E5;
+    --pc-yoga-mat-stroke: #D62976;
+    --pc-yoga-leggings: #881337;
+    --pc-yoga-top: #D62976;
+    --pc-yoga-chair: #78425E;
+    --pc-yoga-guide: #F59E0B;
+    --pc-yoga-label: #693852;
+
+    --pc-fluid-a: #E84A93;
+    --pc-fluid-b: #9333EA;
+    --pc-fluid-c: #FB923C;
+    --pc-fluid-card-fg: #FFFFFF;
+  }
+
+  html.dark[data-element="fire"] {
+    --pc-ivory: #210F1E;
+    --pc-surface: #2E162B;
+    --pc-mist: #3E1E3A;
+    --pc-charcoal: #FFF0F6;
+    --pc-muted: #CFA2BC;
+    --pc-border: rgba(255, 133, 179, 0.22);
+    --pc-plum: #881337;
+    --pc-lavender: #FF85B3;
+    --pc-cyan: #FBBF24;
+    --pc-cyan-ink: #FDE68A;
+    --pc-sage: #4A2444;
+    --pc-sage-ink: #FBCFE8;
+    --pc-gold: #FF85B3;
+    --pc-gold-soft: rgba(255, 133, 179, 0.16);
+
+    --pc-action: #FF85B3;
+    --pc-action-hover: #FFA6C7;
+    --pc-action-fg: #260B1D;
+    --pc-accent: #FF85B3;
+    --pc-accent-soft: rgba(255, 133, 179, 0.16);
+    --pc-hover: #3E1E3A;
+    --pc-active-card: rgba(62, 30, 58, 0.90);
+    --pc-aura-1: rgba(255, 133, 179, 0.18);
+    --pc-aura-2: rgba(251, 191, 36, 0.16);
+
+    --pc-yoga-bg-1: #261224;
+    --pc-yoga-bg-2: #30182E;
+    --pc-yoga-bg-3: #3D1F3A;
+    --pc-yoga-halo: rgba(255, 133, 179, 0.18);
+    --pc-yoga-mat: #4A2446;
+    --pc-yoga-mat-stroke: #FF85B3;
+    --pc-yoga-leggings: #FBCFE8;
+    --pc-yoga-top: #FF85B3;
+    --pc-yoga-chair: #CFA2BC;
+    --pc-yoga-guide: #FBBF24;
+    --pc-yoga-label: #CFA2BC;
+
+    --pc-fluid-a: #B81D64;
+    --pc-fluid-b: #7E22CE;
+    --pc-fluid-c: #D97706;
+    --pc-fluid-card-fg: #FFFFFF;
+  }
+
+  body {
+    font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: var(--pc-ivory);
+    color: var(--pc-charcoal);
+    overflow-x: clip;
+    transition: background-color 240ms cubic-bezier(0.16, 1, 0.3, 1), color 240ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  h1, h2, .font-display {
+    font-family: "Cormorant Garamond", Georgia, serif;
+    text-wrap: balance;
+    letter-spacing: -0.01em;
+  }
+
+  .dark h1, .dark h2, .dark .font-display {
+    letter-spacing: 0.004em;
+  }
+
+  .font-mono-tabular {
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Ambient Sanctuary Canopy Drift (Compositor-only) */
+@keyframes sanctuaryCanopyDrift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.72;
+  }
+  50% {
+    transform: translate3d(10px, -8px, 0) scale(1.06);
+    opacity: 0.92;
+  }
+}
+
+.sanctuary-drift {
+  animation: sanctuaryCanopyDrift 16s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+/* Proprietary Udo Icon Self-Animations */
+@keyframes zenIconBreathe {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.92;
+  }
+  50% {
+    transform: scale(1.07);
+    opacity: 1;
+  }
+}
+
+@keyframes zenIconPulse {
+  0%, 100% {
+    opacity: 0.55;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+
+@keyframes zenIconSway {
+  0%, 100% {
+    transform: rotate(-3.5deg);
+  }
+  50% {
+    transform: rotate(3.5deg);
+  }
+}
+
+@keyframes zenIconWave {
+  0%, 100% {
+    transform: translateY(0px);
+    opacity: 0.7;
+  }
+  50% {
+    transform: translateY(-1.2px);
+    opacity: 1;
+  }
+}
+
+@keyframes zenIconOrbit {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.zen-anim-breathe {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: zenIconBreathe 4.2s ease-in-out infinite;
+}
+
+.zen-anim-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: zenIconPulse 2.8s ease-in-out infinite;
+}
+
+.zen-anim-pulse-delay {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: zenIconPulse 2.8s ease-in-out 0.7s infinite;
+}
+
+.zen-anim-sway {
+  transform-box: fill-box;
+  transform-origin: 50% 85%;
+  animation: zenIconSway 4.8s ease-in-out infinite;
+}
+
+.zen-anim-wave {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: zenIconWave 2.6s ease-in-out infinite;
+}
+
+.zen-anim-orbit {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: zenIconOrbit 18s linear infinite;
+}
+
+.zen-anim-spin {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: zenIconOrbit 1.15s linear infinite;
+}
+
+@keyframes udoLiquidFloat {
+  0%, 100% {
+    transform: translate3d(0px, 0px, 0) scale(1) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(14px, -10px, 0) scale(1.06) rotate(4deg);
+  }
+}
+
+@keyframes udoLiquidFloatAlt {
+  0%, 100% {
+    transform: translate3d(0px, 0px, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-12px, 12px, 0) scale(1.08);
+  }
+}
+
+@keyframes udoRainFall {
+  0% {
+    transform: translateY(-2px);
+    opacity: 0.25;
+  }
+  50% {
+    transform: translateY(1.5px);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(3px);
+    opacity: 0.2;
+  }
+}
+
+@keyframes udoEqualizerBar {
+  0%, 100% {
+    transform: scaleY(0.35);
+    opacity: 0.65;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+.udo-liquid-float {
+  animation: udoLiquidFloat 11s ease-in-out infinite;
+  will-change: transform;
+}
+
+.udo-liquid-float-alt {
+  animation: udoLiquidFloatAlt 14s ease-in-out infinite;
+  will-change: transform;
+}
+
+.zen-anim-rain {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: udoRainFall 1.6s ease-in-out infinite;
+}
+
+.udo-eq-bar {
+  transform-origin: bottom;
+  animation: udoEqualizerBar 1.1s ease-in-out infinite;
+}
+
+/* Accessibility text scaling */
+html.pc-text-large {
+  font-size: 17px;
+}
+
+html.pc-text-xl {
+  font-size: 19px;
+}
+
+/* High contrast mode adjustments */
+html.pc-high-contrast {
+  --pc-border: rgba(20, 38, 29, 0.38);
+  --pc-muted: #2B3E34;
+}
+
+html.dark.pc-high-contrast {
+  --pc-border: rgba(243, 241, 234, 0.38);
+  --pc-muted: #DCE4DF;
+}
+
+/* Reduced motion support */
+html.pc-reduced-motion *,
+html.pc-reduced-motion *::before,
+html.pc-reduced-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Custom serene elemental scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--pc-accent-soft);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--pc-accent);
+}
