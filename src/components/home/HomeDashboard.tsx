@@ -12,6 +12,7 @@ import {
   YOGA_PROGRAMMES,
 } from '../../data/seedCatalog';
 import { useWellness } from '../../context/WellnessContext';
+import { useMobileThumbBar } from '../../context/MobileThumbBarContext';
 import { WeeklyJourneyDayPlan } from '../../types/wellness';
 import { audioEngine } from '../../utils/audioEngine';
 import {
@@ -26,7 +27,7 @@ import {
   getDailyRecommendation,
   getNextUnlockPreview,
 } from '../../utils/wellnessLogic';
-import { EditorialPosterCard } from '../ui/EditorialPrimitives';
+import { EditorialPosterCard, GradientHeroBanner } from '../ui/EditorialPrimitives';
 import { FluidCard } from '../ui/FluidCard';
 import {
   CalmButton,
@@ -197,6 +198,26 @@ export const HomeDashboard: React.FC = () => {
     navigate(plan.targetView, { tab: 'practice', id: plan.targetId });
   };
 
+  useMobileThumbBar(
+    view === 'mood-checkin'
+      ? {
+          back: { label: 'Back', onClick: () => navigate('dashboard', { tab: 'home' }) },
+        }
+      : view === 'daily-recommendation'
+        ? {
+            back: { label: 'Back', onClick: () => navigate('dashboard', { tab: 'home' }) },
+            primary: {
+              label: dailyRec.ctaLabel,
+              icon: <ZenPlayIcon filled className="w-4 h-4" />,
+              onClick: () => {
+                audioEngine.unlockAudio();
+                handleOpenRecommendation();
+              },
+            },
+          }
+        : null
+  );
+
   // Screen 10 — Mood Check-in
   if (view === 'mood-checkin') {
     return (
@@ -252,42 +273,33 @@ export const HomeDashboard: React.FC = () => {
           subtitle="Chosen thoughtfully around your current mood and preferred pace."
           onBack={() => navigate('dashboard', { tab: 'home' })}
         />
-        <SurfaceCard padding="lg" className="overflow-hidden">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-            <div className="lg:col-span-5 rounded-2xl overflow-hidden aspect-[4/3] border border-[var(--pc-border)]">
-              <ResilientImage
-                src={recImage}
-                alt={dailyRec.title}
-                className="w-full h-full object-cover"
-              />
+        <GradientHeroBanner image={recImage} imageAlt={dailyRec.title} variant="surface">
+          <div className="space-y-4">
+            <div className="text-xs font-semibold text-[var(--pc-accent)]">
+              {dailyRec.studio} <span aria-hidden="true">·</span> {dailyRec.durationLabel}
             </div>
-            <div className="lg:col-span-7 space-y-4">
-              <div className="text-xs text-[var(--pc-muted)]">
-                {dailyRec.studio} <span aria-hidden="true">·</span> {dailyRec.durationLabel}
-              </div>
-              <h3 className="font-display text-2xl sm:text-3xl font-medium text-[var(--pc-charcoal)]">
-                {dailyRec.title}
-              </h3>
-              <p className="text-sm sm:text-base text-[var(--pc-muted)] leading-relaxed">
-                {dailyRec.reason}
-              </p>
-              <div className="flex flex-wrap gap-3 pt-2">
-                <PrimaryButton
-                  onClick={() => {
-                    audioEngine.unlockAudio();
-                    handleOpenRecommendation();
-                  }}
-                >
-                  <ZenPlayIcon filled className="w-5 h-5" />
-                  {dailyRec.ctaLabel}
-                </PrimaryButton>
-                <CalmButton onClick={() => navigate('dashboard', { tab: 'home' })}>
-                  Back to Today
-                </CalmButton>
-              </div>
+            <h3 className="font-display text-2xl sm:text-[32px] font-semibold text-[var(--pc-charcoal)] leading-tight">
+              {dailyRec.title}
+            </h3>
+            <p className="text-sm sm:text-base text-[var(--pc-muted)] leading-relaxed">
+              {dailyRec.reason}
+            </p>
+            <div className="flex flex-wrap gap-3 pt-1">
+              <PrimaryButton
+                onClick={() => {
+                  audioEngine.unlockAudio();
+                  handleOpenRecommendation();
+                }}
+              >
+                <ZenPlayIcon filled className="w-5 h-5" />
+                {dailyRec.ctaLabel}
+              </PrimaryButton>
+              <CalmButton onClick={() => navigate('dashboard', { tab: 'home' })}>
+                Back to Today
+              </CalmButton>
             </div>
           </div>
-        </SurfaceCard>
+        </GradientHeroBanner>
       </div>
     );
   }
@@ -439,7 +451,7 @@ export const HomeDashboard: React.FC = () => {
                   key={j.id}
                   type="button"
                   onClick={() => setActiveJourneyId(j.id)}
-                  className={`px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                  className={`min-h-[44px] px-3 py-2 rounded-lg text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
                     active
                       ? 'bg-[var(--pc-action)] text-[var(--pc-action-fg)]'
                       : 'text-[var(--pc-muted)] hover:text-[var(--pc-charcoal)]'
@@ -484,27 +496,39 @@ export const HomeDashboard: React.FC = () => {
           <button
             type="button"
             onClick={() => handleLaunchJourneyDay(dayPlan)}
-            className="w-full relative overflow-hidden rounded-2xl border border-[var(--pc-border)] p-3.5 sm:p-4 flex items-center justify-between gap-4 text-left bg-[var(--pc-mist)]/65 hover:border-[var(--pc-accent)]/45 transition-colors cursor-pointer group"
+            className="w-full relative overflow-hidden rounded-2xl border border-[var(--pc-border)] p-4 sm:p-5 min-h-[120px] flex items-center justify-between gap-4 text-left bg-[var(--pc-surface)] hover:border-[var(--pc-accent)]/45 transition-colors cursor-pointer group"
           >
-            <div className="flex items-center gap-3.5 min-w-0">
-              <div className="w-16 h-16 rounded-xl overflow-hidden shrink-0 border border-[var(--pc-border)]">
-                <ResilientImage
-                  src={activeJourney.coverImage}
-                  alt={activeJourney.title}
-                  className="w-full h-full object-cover"
-                />
+            <div
+              className="absolute inset-0 overflow-hidden pointer-events-none"
+              style={{
+                maskImage:
+                  'linear-gradient(to right, rgba(0,0,0,0) 0%, rgba(0,0,0,0) 24%, rgba(0,0,0,0.45) 48%, rgba(0,0,0,1) 78%)',
+                WebkitMaskImage:
+                  'linear-gradient(to right, rgba(0,0,0,0) 0%, rgba(0,0,0,0) 24%, rgba(0,0,0,0.45) 48%, rgba(0,0,0,1) 78%)',
+              }}
+            >
+              <ResilientImage
+                src={activeJourney.coverImage}
+                alt={activeJourney.title}
+                className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+              />
+            </div>
+            <div
+              className="absolute inset-0 bg-gradient-to-r from-[var(--pc-surface)] from-25% via-[var(--pc-surface)]/82 via-55% to-transparent pointer-events-none"
+              aria-hidden="true"
+            />
+            <div className="relative z-10 min-w-0 max-w-xl">
+              <div className="text-xs font-semibold text-[var(--pc-accent)]">
+                Today’s Practice · Day {dayPlan.dayNumber} · {dayPlan.durationMinutes} min
               </div>
-              <div className="min-w-0">
-                <div className="text-xs font-medium text-[var(--pc-accent)]">
-                  Today’s Practice · Day {dayPlan.dayNumber} · {dayPlan.durationMinutes} min
-                </div>
-                <div className="font-display text-lg sm:text-xl font-medium text-[var(--pc-charcoal)] truncate mt-0.5">
-                  {dayPlan.title}
-                </div>
-                <div className="text-xs text-[var(--pc-muted)] truncate">{dayPlan.subtitle}</div>
+              <div className="font-display text-xl sm:text-2xl font-semibold text-[var(--pc-charcoal)] truncate mt-0.5">
+                {dayPlan.title}
+              </div>
+              <div className="text-xs sm:text-sm text-[var(--pc-muted)] truncate mt-0.5">
+                {dayPlan.subtitle}
               </div>
             </div>
-            <div className="w-11 h-11 rounded-full bg-[var(--pc-action)] text-[var(--pc-action-fg)] flex items-center justify-center shrink-0 shadow-sm group-hover:scale-105 transition-transform">
+            <div className="relative z-10 w-11 h-11 rounded-full bg-[var(--pc-action)] text-[var(--pc-action-fg)] flex items-center justify-center shrink-0 shadow-md group-hover:scale-105 transition-transform">
               <ZenChevronRightIcon className="w-5 h-5" />
             </div>
           </button>
@@ -582,7 +606,7 @@ export const HomeDashboard: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate('goals-home', { tab: 'progress' })}
-              className="text-xs font-semibold text-[var(--pc-accent)] hover:underline cursor-pointer"
+              className="inline-flex items-center min-h-[44px] px-2 -mr-2 text-xs font-semibold text-[var(--pc-accent)] hover:underline cursor-pointer"
             >
               All Personal Goals ({personalGoals.length}) →
             </button>
@@ -922,11 +946,11 @@ export const HomeDashboard: React.FC = () => {
 
       {/* Subtle Progress Link Footer */}
       <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[var(--pc-border)] text-xs text-[var(--pc-muted)]">
-        <div className="flex flex-wrap items-center gap-4">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <button
             type="button"
             onClick={() => navigate('goals-home', { tab: 'progress' })}
-            className="inline-flex items-center gap-2 hover:text-[var(--pc-charcoal)] cursor-pointer font-medium"
+            className="inline-flex items-center min-h-[44px] px-1 gap-2 hover:text-[var(--pc-charcoal)] cursor-pointer font-medium"
           >
             <ZenTargetIcon className="w-4 h-4" />
             Personal Goals
@@ -934,7 +958,7 @@ export const HomeDashboard: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate('videos-library', { tab: 'practice' })}
-            className="inline-flex items-center gap-2 hover:text-[var(--pc-charcoal)] cursor-pointer font-medium"
+            className="inline-flex items-center min-h-[44px] px-1 gap-2 hover:text-[var(--pc-charcoal)] cursor-pointer font-medium"
           >
             <ZenVideoIcon className="w-4 h-4" />
             Guided Videos
@@ -942,7 +966,7 @@ export const HomeDashboard: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate('sound-home', { tab: 'practice' })}
-            className="inline-flex items-center gap-2 hover:text-[var(--pc-charcoal)] cursor-pointer font-medium"
+            className="inline-flex items-center min-h-[44px] px-1 gap-2 hover:text-[var(--pc-charcoal)] cursor-pointer font-medium"
           >
             <ZenBowlIcon className="w-4 h-4" />
             Sound Mixer
@@ -950,7 +974,7 @@ export const HomeDashboard: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate('habit-dashboard', { tab: 'home' })}
-            className="inline-flex items-center gap-2 hover:text-[var(--pc-charcoal)] cursor-pointer font-medium"
+            className="inline-flex items-center min-h-[44px] px-1 gap-2 hover:text-[var(--pc-charcoal)] cursor-pointer font-medium"
           >
             <ZenSproutIcon className="w-4 h-4" />
             Habit Journey
@@ -959,7 +983,7 @@ export const HomeDashboard: React.FC = () => {
         <button
           type="button"
           onClick={() => navigate('progress-dashboard', { tab: 'progress' })}
-          className="tabular-nums font-medium hover:text-[var(--pc-accent)] cursor-pointer"
+          className="inline-flex items-center min-h-[44px] px-1 tabular-nums font-medium hover:text-[var(--pc-accent)] cursor-pointer"
         >
           {rhythm.currentRhythmDays}-day rhythm · {stage.stageName} · {progress.totalSessions} sessions →
         </button>

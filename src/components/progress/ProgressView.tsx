@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useWellness } from '../../context/WellnessContext';
+import { useMobileThumbBar } from '../../context/MobileThumbBarContext';
 import { MilestoneDomain, MissionBadgeId } from '../../types/wellness';
 import { GUIDED_VIDEO_LESSONS } from '../../data/seedCatalog';
 import {
@@ -96,6 +97,38 @@ export const ProgressView: React.FC = () => {
     todayIso
   );
 
+  useMobileThumbBar(
+    view === 'progress-history'
+      ? {
+          back: { label: 'Back', onClick: () => navigate('progress-dashboard', { tab: 'progress' }) },
+        }
+      : view === 'progress-missions'
+        ? {
+            back: {
+              label: 'Back',
+              onClick: () => navigate('progress-dashboard', { tab: 'progress' }),
+            },
+            primary: {
+              label: `Milestones (${milestones.filter((m) => m.tier !== 'Seed').length})`,
+              icon: <ZenDawnStarIcon className="w-4 h-4" />,
+              onClick: () => navigate('progress-achievements', { tab: 'progress' }),
+            },
+          }
+        : view === 'progress-achievements'
+          ? {
+              back: {
+                label: 'Back',
+                onClick: () => navigate('progress-dashboard', { tab: 'progress' }),
+              },
+              primary: {
+                label: 'Daily Missions',
+                icon: <ZenDawnStarIcon className="w-4 h-4" />,
+                onClick: () => navigate('progress-missions', { tab: 'progress' }),
+              },
+            }
+          : null
+  );
+
   // Screen 48 — Activity History
   if (view === 'progress-history') {
     const filtered = completedSessions.filter((s) => {
@@ -119,7 +152,7 @@ export const ProgressView: React.FC = () => {
               key={p}
               type="button"
               onClick={() => setPeriod(p)}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
+              className={`min-h-[44px] px-3.5 py-2 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
                 period === p
                   ? 'bg-[var(--pc-surface)] text-[var(--pc-charcoal)] shadow-xs'
                   : 'text-[var(--pc-muted)] hover:text-[var(--pc-charcoal)]'
@@ -360,7 +393,7 @@ export const ProgressView: React.FC = () => {
                 type="button"
                 aria-selected={active}
                 onClick={() => setMilestoneFilter(domain)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
+                className={`min-h-[44px] px-3.5 py-2 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
                   active
                     ? 'bg-[var(--pc-surface)] text-[var(--pc-charcoal)] shadow-xs'
                     : 'text-[var(--pc-muted)] hover:text-[var(--pc-charcoal)]'
@@ -507,7 +540,7 @@ export const ProgressView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => navigate('progress-achievements', { tab: 'progress' })}
-                className="font-medium text-[var(--pc-accent)] hover:underline cursor-pointer"
+                className="inline-flex items-center min-h-[44px] px-2 -mr-2 font-medium text-[var(--pc-accent)] hover:underline cursor-pointer"
               >
                 Open Milestones Shrine →
               </button>

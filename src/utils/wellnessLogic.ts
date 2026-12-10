@@ -414,6 +414,74 @@ export function getNextAlbumTrackIndex(
   return loop ? 0 : null;
 }
 
+export type AudioTimerTransitionAction =
+  | 'idle'
+  | 'tick'
+  | 'begin-fade-end'
+  | 'begin-fade-track'
+  | 'advance-track'
+  | 'finish-session';
+
+export interface AudioTimerEvaluation {
+  action: AudioTimerTransitionAction;
+  fadeDurationSeconds: number;
+}
+
+/**
+ * Pure state-transition evaluator for unified 1-second audio countdowns.
+ * Ensures only a single clock drives fades, track advances, and session completion
+ * without dual-timer drift or stale timeout race conditions.
+ */
+export function evaluateAudioTimerStep(params: {
+  isPlaying: boolean;
+  isPaused: boolean;
+  timerMinutes: number;
+  remainingSeconds: number;
+  fadeOut: boolean;
+  hasNextTrack: boolean;
+  alreadyFadingCurrentPhase: boolean;
+  fadeWindowSeconds?: number;
+}): AudioTimerEvaluation {
+  const {
+    isPlaying,
+    isPaused,
+    timerMinutes,
+    remainingSeconds,
+    fadeOut,
+    hasNextTrack,
+    alreadyFadingCurrentPhase,
+    fadeWindowSeconds = 4,
+  } = params;
+
+  if (!isPlaying || isPaused || timerMinutes <= 0) {
+    return { action: 'idle', fadeDurationSeconds: 0 };
+  }
+
+  if (remainingSeconds <= 0) {
+    return {
+      action: hasNextTrack ? 'advance-track' : 'finish-session',
+      fadeDurationSeconds: 0,
+    };
+  }
+
+  if (fadeOut && !alreadyFadingCurrentPhase) {
+    if (hasNextTrack && remainingSeconds <= 2) {
+      return {
+        action: 'begin-fade-track',
+        fadeDurationSeconds: Math.max(0.8, remainingSeconds),
+      };
+    }
+    if (!hasNextTrack && remainingSeconds <= fadeWindowSeconds) {
+      return {
+        action: 'begin-fade-end',
+        fadeDurationSeconds: Math.max(1, Math.min(fadeWindowSeconds, remainingSeconds)),
+      };
+    }
+  }
+
+  return { action: 'tick', fadeDurationSeconds: 0 };
+}
+
 export function filterJournalEntries(
   entries: JournalEntry[],
   query: string,

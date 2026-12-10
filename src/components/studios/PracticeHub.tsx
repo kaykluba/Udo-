@@ -87,7 +87,7 @@ export const PracticeHub: React.FC = () => {
       meta: `${unlockedVideoCount}/${GUIDED_VIDEO_LESSONS.length} lessons unlocked · Fullscreen canvas`,
       icon: ZenVideoIcon,
       view: 'videos-library' as const,
-      image: SANCTUARY_IMAGES.welcome,
+      image: SANCTUARY_IMAGES.albumWaters,
     },
   ];
 
@@ -106,14 +106,18 @@ export const PracticeHub: React.FC = () => {
             onClick={() => navigate(s.view, { tab: 'practice' })}
             className="group text-left rounded-2xl overflow-hidden bg-[var(--pc-surface)] border border-[var(--pc-border)] hover:border-[#B38B32]/50 dark:hover:border-[#D4AF37]/50 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/5 dark:hover:shadow-black/25 transition-all duration-200 flex flex-col cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B3B2B] dark:focus-visible:outline-[#D4AF37]"
           >
-            <div className="h-40 overflow-hidden relative">
+            <div className="h-52 sm:h-56 overflow-hidden relative">
               <ResilientImage
                 src={s.image}
                 alt={s.title}
                 className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
               />
+              <div
+                className="absolute inset-0 bg-gradient-to-t from-[var(--pc-surface)] via-[var(--pc-surface)]/30 to-transparent"
+                aria-hidden="true"
+              />
             </div>
-            <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+            <div className="relative -mt-6 p-5 pt-2 flex-1 flex flex-col justify-between gap-4">
               <div>
                 <div className="text-xs font-medium text-[var(--pc-muted)]">{s.meta}</div>
                 <h3 className="font-display text-2xl font-semibold text-[var(--pc-charcoal)] mt-1 flex items-center gap-2.5">

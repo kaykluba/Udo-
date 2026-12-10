@@ -37,7 +37,10 @@ class SanctuaryAudioEngine {
 
   private layerHandles = new Map<string, ActiveLayerHandle>();
   private fadeTimer: number | null = null;
+  private fadeCompleteTimer: number | null = null;
+  private fadeGeneration = 0;
   private spatialTicker: number | null = null;
+  private noiseBufferCache = new Map<'pink' | 'brown' | 'white' | 'crackle', AudioBuffer>();
   private currentVolume = 0.6;
   private isPlaying = false;
 
@@ -105,54 +108,74 @@ class SanctuaryAudioEngine {
     return 0.3;
   }
 
+  private resetContextGraph(): void {
+    this.ctx = null;
+    this.masterGain = null;
+    this.limiter = null;
+    this.dryBus = null;
+    this.wetBus = null;
+    this.convolver = null;
+    this.noiseBufferCache.clear();
+  }
+
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
+    if (this.ctx && this.ctx.state === 'closed') {
+      this.resetContextGraph();
+    }
     const AudioCtx =
       window.AudioContext ||
       (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return null;
     if (!this.ctx) {
-      const ctx = new AudioCtx();
-      this.ctx = ctx;
+      try {
+        const ctx = new AudioCtx();
+        this.ctx = ctx;
 
-      this.masterGain = ctx.createGain();
-      this.masterGain.gain.value = this.currentVolume;
+        this.masterGain = ctx.createGain();
+        this.masterGain.gain.value = this.currentVolume;
 
-      if (typeof ctx.createDynamicsCompressor === 'function') {
-        this.limiter = ctx.createDynamicsCompressor();
-        this.limiter.threshold.value = -9;
-        this.limiter.knee.value = 14;
-        this.limiter.ratio.value = 4;
-        this.limiter.attack.value = 0.006;
-        this.limiter.release.value = 0.22;
-        this.masterGain.connect(this.limiter);
-        this.limiter.connect(ctx.destination);
-      } else {
-        this.masterGain.connect(ctx.destination);
-      }
+        if (typeof ctx.createDynamicsCompressor === 'function') {
+          this.limiter = ctx.createDynamicsCompressor();
+          this.limiter.threshold.value = -9;
+          this.limiter.knee.value = 14;
+          this.limiter.ratio.value = 4;
+          this.limiter.attack.value = 0.006;
+          this.limiter.release.value = 0.22;
+          this.masterGain.connect(this.limiter);
+          this.limiter.connect(ctx.destination);
+        } else {
+          this.masterGain.connect(ctx.destination);
+        }
 
-      this.dryBus = ctx.createGain();
-      this.dryBus.gain.value = 1;
-      this.dryBus.connect(this.masterGain);
+        this.dryBus = ctx.createGain();
+        this.dryBus.gain.value = 1;
+        this.dryBus.connect(this.masterGain);
 
-      this.wetBus = ctx.createGain();
-      this.wetBus.gain.value = this.getTargetWetLevel();
+        this.wetBus = ctx.createGain();
+        this.wetBus.gain.value = this.getTargetWetLevel();
 
-      if (typeof ctx.createConvolver === 'function') {
-        try {
-          this.convolver = ctx.createConvolver();
-          this.convolver.buffer = this.createRoomImpulseBuffer(ctx);
-          this.wetBus.connect(this.convolver);
-          this.convolver.connect(this.masterGain);
-        } catch {
+        if (typeof ctx.createConvolver === 'function') {
+          try {
+            this.convolver = ctx.createConvolver();
+            this.convolver.buffer = this.createRoomImpulseBuffer(ctx);
+            this.wetBus.connect(this.convolver);
+            this.convolver.connect(this.masterGain);
+          } catch {
+            this.wetBus.connect(this.masterGain);
+          }
+        } else {
           this.wetBus.connect(this.masterGain);
         }
-      } else {
-        this.wetBus.connect(this.masterGain);
+      } catch {
+        this.resetContextGraph();
+        return null;
       }
     }
     if (this.ctx.state === 'suspended') {
-      void this.ctx.resume();
+      void this.ctx.resume().catch(() => {
+        // Ignore blocked autoplay resume until next user gesture
+      });
     }
     return this.ctx;
   }
@@ -164,22 +187,35 @@ class SanctuaryAudioEngine {
   public unlockAudio(): void {
     const ctx = this.ensureContext();
     if (ctx && ctx.state === 'suspended') {
-      void ctx.resume();
+      void ctx.resume().catch(() => {
+        // Ignore blocked resume until user gesture
+      });
     }
   }
 
   public setMasterVolume(vol: number): void {
-    this.currentVolume = Math.max(0, Math.min(1, vol));
-    if (this.ctx && this.masterGain) {
-      this.masterGain.gain.setTargetAtTime(this.currentVolume, this.ctx.currentTime, 0.08);
+    const safeVol = Number.isFinite(vol) ? Math.max(0, Math.min(1, vol)) : 0.6;
+    this.currentVolume = safeVol;
+    if (this.ctx && this.ctx.state !== 'closed' && this.masterGain) {
+      try {
+        const t = this.ctx.currentTime;
+        this.masterGain.gain.cancelScheduledValues(t);
+        this.masterGain.gain.setTargetAtTime(this.currentVolume, t, 0.08);
+      } catch {
+        // Ignore AudioParam error on closing context
+      }
     }
   }
 
   public setSpatialConfig(config: { enabled: boolean; mode: SpatialAudioMode }): void {
     this.spatialEnabled = config.enabled;
     this.spatialMode = config.mode;
-    if (this.ctx && this.wetBus) {
-      this.wetBus.gain.setTargetAtTime(this.getTargetWetLevel(), this.ctx.currentTime, 0.22);
+    if (this.ctx && this.ctx.state !== 'closed' && this.wetBus) {
+      try {
+        this.wetBus.gain.setTargetAtTime(this.getTargetWetLevel(), this.ctx.currentTime, 0.22);
+      } catch {
+        // Ignore AudioParam error
+      }
     }
     this.updateAllSpatialPositions(0.16);
   }
@@ -208,13 +244,19 @@ class SanctuaryAudioEngine {
     z: number,
     timeConstant = 0.14
   ): void {
+    if (ctx.state === 'closed') return;
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) return;
     const t = ctx.currentTime;
-    if (panner.positionX && panner.positionY && panner.positionZ) {
-      panner.positionX.setTargetAtTime(x, t, timeConstant);
-      panner.positionY.setTargetAtTime(y, t, timeConstant);
-      panner.positionZ.setTargetAtTime(z, t, timeConstant);
-    } else if (typeof panner.setPosition === 'function') {
-      panner.setPosition(x, y, z);
+    try {
+      if (panner.positionX && panner.positionY && panner.positionZ) {
+        panner.positionX.setTargetAtTime(x, t, timeConstant);
+        panner.positionY.setTargetAtTime(y, t, timeConstant);
+        panner.positionZ.setTargetAtTime(z, t, timeConstant);
+      } else if (typeof panner.setPosition === 'function') {
+        panner.setPosition(x, y, z);
+      }
+    } catch {
+      // Ignore AudioParam updates on torn-down panner
     }
   }
 
@@ -224,7 +266,7 @@ class SanctuaryAudioEngine {
     stemIndex: number,
     totalStems: number
   ): PannerNode | null {
-    if (typeof ctx.createPanner !== 'function') return null;
+    if (ctx.state === 'closed' || typeof ctx.createPanner !== 'function') return null;
     try {
       const panner = ctx.createPanner();
       panner.panningModel = 'HRTF';
@@ -256,7 +298,7 @@ class SanctuaryAudioEngine {
   }
 
   private updateAllSpatialPositions(timeConstant = 0.12): void {
-    if (!this.ctx) return;
+    if (!this.ctx || this.ctx.state === 'closed') return;
     const ctx = this.ctx;
     const spatialEntries = Array.from(this.layerHandles.values()).filter((h) => h.panner !== null);
     const total = Math.max(1, spatialEntries.length);
@@ -492,13 +534,14 @@ class SanctuaryAudioEngine {
     gain.gain.linearRampToValueAtTime(amp, ctx.currentTime + 0.035);
 
     const panner = this.createHRTFPanner(ctx, '__voiceHalo__', 0, 1);
+    let wetSend: GainNode | null = null;
     src.connect(gain);
 
     if (panner && this.spatialEnabled) {
       gain.connect(panner);
       panner.connect(this.dryBus);
       if (this.wetBus) {
-        const wetSend = ctx.createGain();
+        wetSend = ctx.createGain();
         wetSend.gain.value = 0.24;
         panner.connect(wetSend);
         wetSend.connect(this.wetBus);
@@ -510,6 +553,14 @@ class SanctuaryAudioEngine {
     }
 
     src.onended = () => {
+      try {
+        src.disconnect();
+        gain.disconnect();
+        panner?.disconnect();
+        wetSend?.disconnect();
+      } catch {
+        // Ignore already disconnected
+      }
       if (this.activeSpeechSource === src) {
         this.activeSpeechSource = null;
         this.activeSpeechGain = null;
@@ -522,34 +573,55 @@ class SanctuaryAudioEngine {
     src.start();
   }
 
+  private disconnectNodes(nodes: (AudioNode | null | undefined)[]): void {
+    for (const node of nodes) {
+      if (!node) continue;
+      try {
+        node.disconnect();
+      } catch {
+        // Ignore already disconnected
+      }
+    }
+  }
+
   private playSoftVocalSwell(volume = 0.65): void {
     const ctx = this.ensureContext();
-    if (!ctx || !this.dryBus) return;
+    if (!ctx || ctx.state === 'closed' || !this.dryBus) return;
     const notes = [293.66, 440.0];
     const panner = this.spatialEnabled ? this.createHRTFPanner(ctx, '__voiceHalo__', 0, 1) : null;
+    let wetSend: GainNode | null = null;
     if (panner) {
       panner.connect(this.dryBus);
       if (this.wetBus) {
-        const wetSend = ctx.createGain();
+        wetSend = ctx.createGain();
         wetSend.gain.value = 0.35;
         panner.connect(wetSend);
         wetSend.connect(this.wetBus);
       }
     }
 
+    let remaining = notes.length;
     notes.forEach((hz, idx) => {
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
       osc.type = 'sine';
       osc.frequency.value = hz;
       const peak = Math.max(0.08, (volume * 0.28) / (idx + 1));
-      g.gain.setValueAtTime(0.0001, ctx.currentTime);
-      g.gain.exponentialRampToValueAtTime(peak, ctx.currentTime + 0.09);
-      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.95);
+      const t0 = ctx.currentTime;
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(peak, t0 + 0.09);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.95);
       osc.connect(g);
       g.connect(panner || this.dryBus!);
-      osc.start();
-      osc.stop(ctx.currentTime + 1.0);
+      osc.onended = () => {
+        this.disconnectNodes([osc, g]);
+        remaining -= 1;
+        if (remaining <= 0) {
+          this.disconnectNodes([panner, wetSend]);
+        }
+      };
+      osc.start(t0);
+      osc.stop(t0 + 1.0);
     });
   }
 
@@ -670,37 +742,105 @@ class SanctuaryAudioEngine {
     this.layerHandles.delete(key);
   }
 
-  public stopAll(): void {
-    this.stopSpeech();
-    this.stopSpatialScheduler();
+  private clearFadeTimers(): void {
+    this.fadeGeneration += 1;
     if (this.fadeTimer !== null) {
       window.clearTimeout(this.fadeTimer);
       this.fadeTimer = null;
     }
+    if (this.fadeCompleteTimer !== null) {
+      window.clearTimeout(this.fadeCompleteTimer);
+      this.fadeCompleteTimer = null;
+    }
+  }
+
+  public cancelFadeOut(): void {
+    this.clearFadeTimers();
+    if (this.ctx && this.ctx.state !== 'closed' && this.masterGain && this.isPlaying) {
+      try {
+        const t = this.ctx.currentTime;
+        this.masterGain.gain.cancelScheduledValues(t);
+        this.masterGain.gain.setValueAtTime(this.masterGain.gain.value, t);
+        this.masterGain.gain.linearRampToValueAtTime(this.currentVolume, t + 0.12);
+      } catch {
+        // Ignore AudioParam error
+      }
+    }
+  }
+
+  /**
+   * Smoothly ramps down master gain from current level without spawning untracked timers.
+   * Does not tear down stems; intended for the unified countdown window before transition/end.
+   */
+  public beginMasterFadeOut(durationSeconds: number): void {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state === 'closed' || !this.masterGain || !this.isPlaying) return;
+    const dur = Math.max(0.15, Math.min(8, Number.isFinite(durationSeconds) ? durationSeconds : 3.5));
+    try {
+      const t = ctx.currentTime;
+      const currentVal = Math.max(0.0001, this.masterGain.gain.value);
+      this.masterGain.gain.cancelScheduledValues(t);
+      this.masterGain.gain.setValueAtTime(currentVal, t);
+      this.masterGain.gain.linearRampToValueAtTime(0.0001, t + dur);
+    } catch {
+      // Ignore AudioParam error
+    }
+  }
+
+  public stopAll(): void {
+    this.clearFadeTimers();
+    this.stopSpeech();
+    this.stopSpatialScheduler();
     for (const key of Array.from(this.layerHandles.keys())) {
       this.teardownHandle(key);
     }
     this.isPlaying = false;
+    if (this.ctx && this.ctx.state !== 'closed' && this.masterGain) {
+      try {
+        const t = this.ctx.currentTime;
+        this.masterGain.gain.cancelScheduledValues(t);
+        this.masterGain.gain.setValueAtTime(this.currentVolume, t);
+      } catch {
+        // Ignore AudioParam error
+      }
+    }
+  }
+
+  /**
+   * Gracefully ramps gain down before tearing down active stems so calm sessions
+   * never end with an abrupt digital click or pop.
+   */
+  public fadeOutAndStop(fadeSeconds = 0.25, onComplete?: () => void): void {
+    this.clearFadeTimers();
+    if (!this.isPlaying || !this.ctx || this.ctx.state === 'closed' || !this.masterGain) {
+      this.stopAll();
+      onComplete?.();
+      return;
+    }
+
+    const dur = Math.max(0.05, Math.min(6, Number.isFinite(fadeSeconds) ? fadeSeconds : 0.25));
+    const gen = this.fadeGeneration;
+    this.beginMasterFadeOut(dur);
+
+    this.fadeCompleteTimer = window.setTimeout(() => {
+      if (gen !== this.fadeGeneration) return;
+      this.fadeCompleteTimer = null;
+      this.stopAll();
+      onComplete?.();
+    }, Math.round(dur * 1000) + 40);
   }
 
   public scheduleFadeOut(seconds: number, onComplete?: () => void): void {
-    if (this.fadeTimer !== null) {
-      window.clearTimeout(this.fadeTimer);
-    }
+    this.clearFadeTimers();
+    const gen = this.fadeGeneration;
     const ms = Math.max(1000, seconds * 1000);
-    const startFadeAt = Math.max(0, ms - 4000);
+    const fadeDurationMs = Math.min(4000, ms);
+    const startFadeAt = Math.max(0, ms - fadeDurationMs);
 
     this.fadeTimer = window.setTimeout(() => {
-      if (this.ctx && this.masterGain) {
-        this.masterGain.gain.setTargetAtTime(0.001, this.ctx.currentTime, 1.2);
-      }
-      window.setTimeout(() => {
-        this.stopAll();
-        if (this.ctx && this.masterGain) {
-          this.masterGain.gain.value = this.currentVolume;
-        }
-        onComplete?.();
-      }, 4000);
+      if (gen !== this.fadeGeneration) return;
+      this.fadeTimer = null;
+      this.fadeOutAndStop(fadeDurationMs / 1000, onComplete);
     }, startFadeAt);
   }
 
@@ -719,14 +859,20 @@ class SanctuaryAudioEngine {
   }): void {
     this.stopAll();
     const ctx = this.ensureContext();
-    if (!ctx || !this.masterGain) return;
+    if (!ctx || ctx.state === 'closed' || !this.masterGain) return;
 
     this.spatialOriginMs = Date.now();
 
     if (typeof options.masterVolume === 'number') {
-      this.setMasterVolume(options.masterVolume);
-    } else {
-      this.masterGain.gain.setValueAtTime(this.currentVolume, ctx.currentTime);
+      this.currentVolume = Math.max(0, Math.min(1, options.masterVolume));
+    }
+    try {
+      const t = ctx.currentTime;
+      this.masterGain.gain.cancelScheduledValues(t);
+      this.masterGain.gain.setValueAtTime(0.0001, t);
+      this.masterGain.gain.linearRampToValueAtTime(this.currentVolume, t + 0.14);
+    } catch {
+      // Ignore AudioParam error
     }
 
     const resolvedLayers: SoundLayerConfig[] =
@@ -775,11 +921,15 @@ class SanctuaryAudioEngine {
    * Updates an active layer's gain live without disturbing other active layers.
    */
   public setLayerVolumeLive(key: string, volume: number): void {
-    if (!this.ctx || !this.isPlaying) return;
+    if (!this.ctx || this.ctx.state === 'closed' || !this.isPlaying) return;
     const handle = this.layerHandles.get(key);
-    const clamped = Math.max(0, Math.min(1, volume));
+    const clamped = Number.isFinite(volume) ? Math.max(0, Math.min(1, volume)) : 0;
     if (handle) {
-      handle.gain.gain.setTargetAtTime(clamped * handle.scaleFactor, this.ctx.currentTime, 0.08);
+      try {
+        handle.gain.gain.setTargetAtTime(clamped * handle.scaleFactor, this.ctx.currentTime, 0.08);
+      } catch {
+        // Ignore AudioParam error
+      }
     }
   }
 
@@ -841,7 +991,7 @@ class SanctuaryAudioEngine {
     spokenWord?: string
   ): void {
     const ctx = this.ensureContext();
-    if (ctx && this.dryBus) {
+    if (ctx && ctx.state !== 'closed' && this.dryBus) {
       const chordMap: Record<'inhale' | 'hold' | 'exhale' | 'holdAfter', number[]> = {
         inhale: [293.66, 440.0, 587.33],
         hold: [329.63, 493.88, 659.25],
@@ -857,11 +1007,12 @@ class SanctuaryAudioEngine {
       const panner = this.spatialEnabled
         ? this.createHRTFPanner(ctx, '__breathCue__', 0, 1)
         : null;
+      let wetSend: GainNode | null = null;
       if (panner) {
         filter.connect(panner);
         panner.connect(this.dryBus);
         if (this.wetBus) {
-          const wetSend = ctx.createGain();
+          wetSend = ctx.createGain();
           wetSend.gain.value = 0.55;
           panner.connect(wetSend);
           wetSend.connect(this.wetBus);
@@ -871,26 +1022,35 @@ class SanctuaryAudioEngine {
       }
 
       const baseAmp = Math.max(0.14, Math.min(0.46, volume * 0.44));
+      let remaining = chord.length;
       chord.forEach((hz, idx) => {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.type = idx === 0 ? 'triangle' : 'sine';
-        osc.frequency.setValueAtTime(hz, ctx.currentTime);
+        const t0 = ctx.currentTime;
+        osc.frequency.setValueAtTime(hz, t0);
         if (phase === 'inhale') {
-          osc.frequency.exponentialRampToValueAtTime(hz * 1.015, ctx.currentTime + 0.55);
+          osc.frequency.exponentialRampToValueAtTime(hz * 1.015, t0 + 0.55);
         } else if (phase === 'exhale') {
-          osc.frequency.exponentialRampToValueAtTime(hz * 0.985, ctx.currentTime + 0.75);
+          osc.frequency.exponentialRampToValueAtTime(hz * 0.985, t0 + 0.75);
         }
 
         const voicePeak = baseAmp / (idx === 0 ? 1.15 : idx * 2.1);
-        gain.gain.setValueAtTime(0.0001, ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(voicePeak, ctx.currentTime + 0.055);
-        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 1.05);
+        gain.gain.setValueAtTime(0.0001, t0);
+        gain.gain.exponentialRampToValueAtTime(voicePeak, t0 + 0.055);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.05);
 
         osc.connect(gain);
         gain.connect(filter);
-        osc.start();
-        osc.stop(ctx.currentTime + 1.12);
+        osc.onended = () => {
+          this.disconnectNodes([osc, gain]);
+          remaining -= 1;
+          if (remaining <= 0) {
+            this.disconnectNodes([filter, panner, wetSend]);
+          }
+        };
+        osc.start(t0);
+        osc.stop(t0 + 1.12);
       });
     }
 
@@ -911,7 +1071,7 @@ class SanctuaryAudioEngine {
   ): void {
     if (beatNumber <= 1) return;
     const ctx = this.ensureContext();
-    if (!ctx || !this.dryBus) return;
+    if (!ctx || ctx.state === 'closed' || !this.dryBus) return;
 
     const safeTotal = Math.max(2, totalPhaseSec);
     const progress = Math.min(1, Math.max(0, (beatNumber - 1) / (safeTotal - 1)));
@@ -936,11 +1096,12 @@ class SanctuaryAudioEngine {
     const panner = this.spatialEnabled
       ? this.createHRTFPanner(ctx, '__breathTick__', beatNumber % 4, 4)
       : null;
+    let wetSend: GainNode | null = null;
     if (panner) {
       filter.connect(panner);
       panner.connect(this.dryBus);
       if (this.wetBus) {
-        const wetSend = ctx.createGain();
+        wetSend = ctx.createGain();
         wetSend.gain.value = 0.42;
         panner.connect(wetSend);
         wetSend.connect(this.wetBus);
@@ -974,18 +1135,34 @@ class SanctuaryAudioEngine {
     bodyGain.connect(filter);
     dropGain.connect(filter);
 
+    dropOsc.onended = () => {
+      this.disconnectNodes([dropOsc, dropGain]);
+    };
+    bodyOsc.onended = () => {
+      this.disconnectNodes([bodyOsc, bodyGain, filter, panner, wetSend]);
+    };
+
     bodyOsc.start(t0);
     dropOsc.start(t0);
     bodyOsc.stop(t0 + 0.18);
     dropOsc.stop(t0 + 0.12);
   }
 
-  private createNoiseBuffer(ctx: AudioContext, color: 'pink' | 'brown' | 'white'): AudioBuffer {
-    const bufferSize = ctx.sampleRate * 3;
+  private getCachedNoiseBuffer(
+    ctx: AudioContext,
+    color: 'pink' | 'brown' | 'white' | 'crackle'
+  ): AudioBuffer {
+    const cached = this.noiseBufferCache.get(color);
+    if (cached && cached.sampleRate === ctx.sampleRate) {
+      return cached;
+    }
+
+    const durationSec = color === 'crackle' ? 0.12 : 3;
+    const bufferSize = Math.max(1, Math.floor(ctx.sampleRate * durationSec));
     const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
     const output = buffer.getChannelData(0);
 
-    if (color === 'white') {
+    if (color === 'white' || color === 'crackle') {
       for (let i = 0; i < bufferSize; i++) {
         output[i] = (Math.random() * 2 - 1) * 0.45;
       }
@@ -1011,6 +1188,7 @@ class SanctuaryAudioEngine {
         b6 = white * 0.115926;
       }
     }
+    this.noiseBufferCache.set(color, buffer);
     return buffer;
   }
 
@@ -1087,21 +1265,23 @@ class SanctuaryAudioEngine {
     // 1. Singing Bowls
     if (id === 'bowls') {
       const strikeBowl = () => {
-        if (!this.ctx || !this.layerHandles.has(id)) return;
+        if (!this.ctx || this.ctx.state === 'closed' || !this.layerHandles.has(id)) return;
         const freqs = [216, 432, 648];
+        const t0 = ctx.currentTime;
         freqs.forEach((f, idx) => {
           const osc = ctx.createOscillator();
           const g = ctx.createGain();
           osc.type = 'sine';
           osc.frequency.value = f;
           const amp = 0.24 / (idx + 1);
-          g.gain.setValueAtTime(0.0001, ctx.currentTime);
-          g.gain.exponentialRampToValueAtTime(amp, ctx.currentTime + 0.18);
-          g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 5.6);
+          g.gain.setValueAtTime(0.0001, t0);
+          g.gain.exponentialRampToValueAtTime(amp, t0 + 0.18);
+          g.gain.exponentialRampToValueAtTime(0.0001, t0 + 5.6);
           osc.connect(g);
           g.connect(layerGain);
-          osc.start();
-          osc.stop(ctx.currentTime + 5.7);
+          osc.onended = () => this.disconnectNodes([osc, g]);
+          osc.start(t0);
+          osc.stop(t0 + 5.7);
         });
       };
       strikeBowl();
@@ -1135,7 +1315,7 @@ class SanctuaryAudioEngine {
     // 3. Distant Thunderstorm
     if (id === 'thunder') {
       const rumble = ctx.createBufferSource();
-      rumble.buffer = this.createNoiseBuffer(ctx, 'brown');
+      rumble.buffer = this.getCachedNoiseBuffer(ctx, 'brown');
       rumble.loop = true;
       const rumbleFilter = ctx.createBiquadFilter();
       rumbleFilter.type = 'lowpass';
@@ -1149,24 +1329,27 @@ class SanctuaryAudioEngine {
       nodes.push(rumble, rumbleFilter, bedGain);
 
       const triggerThunderClap = () => {
-        if (!this.ctx || !this.layerHandles.has(id)) return;
+        if (!this.ctx || this.ctx.state === 'closed' || !this.layerHandles.has(id)) return;
+        const t0 = ctx.currentTime;
         const burst = ctx.createBufferSource();
-        burst.buffer = this.createNoiseBuffer(ctx, 'brown');
+        burst.buffer = this.getCachedNoiseBuffer(ctx, 'brown');
+        burst.loop = true;
         const filter = ctx.createBiquadFilter();
         filter.type = 'lowpass';
-        filter.frequency.setValueAtTime(220, ctx.currentTime);
-        filter.frequency.exponentialRampToValueAtTime(58, ctx.currentTime + 4.8);
+        filter.frequency.setValueAtTime(220, t0);
+        filter.frequency.exponentialRampToValueAtTime(58, t0 + 4.8);
         const burstGain = ctx.createGain();
-        burstGain.gain.setValueAtTime(0.001, ctx.currentTime);
-        burstGain.gain.exponentialRampToValueAtTime(0.95, ctx.currentTime + 0.45);
-        burstGain.gain.exponentialRampToValueAtTime(0.45, ctx.currentTime + 1.6);
-        burstGain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 5.2);
+        burstGain.gain.setValueAtTime(0.001, t0);
+        burstGain.gain.exponentialRampToValueAtTime(0.95, t0 + 0.45);
+        burstGain.gain.exponentialRampToValueAtTime(0.45, t0 + 1.6);
+        burstGain.gain.exponentialRampToValueAtTime(0.001, t0 + 5.2);
 
         burst.connect(filter);
         filter.connect(burstGain);
         burstGain.connect(layerGain);
-        burst.start();
-        burst.stop(ctx.currentTime + 5.3);
+        burst.onended = () => this.disconnectNodes([burst, filter, burstGain]);
+        burst.start(t0);
+        burst.stop(t0 + 5.3);
       };
       triggerThunderClap();
       intervals.push(
@@ -1181,7 +1364,7 @@ class SanctuaryAudioEngine {
     // 4. Pond Tree Frogs
     if (id === 'frogs') {
       const triggerFrogPhrase = () => {
-        if (!this.ctx || !this.layerHandles.has(id)) return;
+        if (!this.ctx || this.ctx.state === 'closed' || !this.layerHandles.has(id)) return;
         const callCount = Math.random() > 0.45 ? 3 : 2;
         const basePitch = 185 + Math.random() * 55;
         for (let c = 0; c < callCount; c++) {
@@ -1210,6 +1393,7 @@ class SanctuaryAudioEngine {
           osc2.connect(filter);
           filter.connect(g);
           g.connect(layerGain);
+          osc.onended = () => this.disconnectNodes([osc, osc2, filter, g]);
           osc.start(t0);
           osc2.start(t0);
           osc.stop(t0 + 0.18);
@@ -1229,7 +1413,7 @@ class SanctuaryAudioEngine {
     // 5. Night Cricket Chorus
     if (id === 'crickets') {
       const triggerCricketChirp = () => {
-        if (!this.ctx || !this.layerHandles.has(id)) return;
+        if (!this.ctx || this.ctx.state === 'closed' || !this.layerHandles.has(id)) return;
         const pulses = 3 + Math.floor(Math.random() * 2);
         const carrierHz = 3650 + Math.random() * 350;
         for (let i = 0; i < pulses; i++) {
@@ -1243,6 +1427,7 @@ class SanctuaryAudioEngine {
           g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.048);
           osc.connect(g);
           g.connect(layerGain);
+          osc.onended = () => this.disconnectNodes([osc, g]);
           osc.start(t0);
           osc.stop(t0 + 0.055);
         }
@@ -1260,7 +1445,7 @@ class SanctuaryAudioEngine {
     // 6. Distant Woodland Owls
     if (id === 'owls') {
       const triggerOwlCall = () => {
-        if (!this.ctx || !this.layerHandles.has(id)) return;
+        if (!this.ctx || this.ctx.state === 'closed' || !this.layerHandles.has(id)) return;
         const notes = [
           { delay: 0, startHz: 335, endHz: 310, dur: 0.42 },
           { delay: 0.65, startHz: 325, endHz: 278, dur: 0.85 },
@@ -1284,6 +1469,7 @@ class SanctuaryAudioEngine {
           osc.connect(filter);
           filter.connect(g);
           g.connect(layerGain);
+          osc.onended = () => this.disconnectNodes([osc, filter, g]);
           osc.start(t0);
           osc.stop(t0 + n.dur + 0.05);
         }
@@ -1301,7 +1487,7 @@ class SanctuaryAudioEngine {
     // 7. Hearth Fireplace Embers
     if (id === 'fireplace') {
       const hearth = ctx.createBufferSource();
-      hearth.buffer = this.createNoiseBuffer(ctx, 'brown');
+      hearth.buffer = this.getCachedNoiseBuffer(ctx, 'brown');
       hearth.loop = true;
       const hearthFilter = ctx.createBiquadFilter();
       hearthFilter.type = 'lowpass';
@@ -1314,23 +1500,26 @@ class SanctuaryAudioEngine {
       hearth.start();
       nodes.push(hearth, hearthFilter, bedGain);
 
+      const crackleBuf = this.getCachedNoiseBuffer(ctx, 'crackle');
       const triggerCrackle = () => {
-        if (!this.ctx || !this.layerHandles.has(id)) return;
+        if (!this.ctx || this.ctx.state === 'closed' || !this.layerHandles.has(id)) return;
+        const t0 = ctx.currentTime;
         const pop = ctx.createBufferSource();
-        pop.buffer = this.createNoiseBuffer(ctx, 'white');
+        pop.buffer = crackleBuf;
         const hp = ctx.createBiquadFilter();
         hp.type = 'bandpass';
         hp.frequency.value = 2200 + Math.random() * 1400;
         hp.Q.value = 2.4;
         const g = ctx.createGain();
-        g.gain.setValueAtTime(0.0001, ctx.currentTime);
-        g.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime + 0.006);
-        g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.045);
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(0.18, t0 + 0.006);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.045);
         pop.connect(hp);
         hp.connect(g);
         g.connect(layerGain);
-        pop.start();
-        pop.stop(ctx.currentTime + 0.05);
+        pop.onended = () => this.disconnectNodes([pop, hp, g]);
+        pop.start(t0);
+        pop.stop(t0 + 0.05);
       };
       intervals.push(
         window.setInterval(() => {
@@ -1343,7 +1532,7 @@ class SanctuaryAudioEngine {
 
     // 8. Continuous Filtered Nature Stems (rain, ocean, forest, wind, water, night)
     const noise = ctx.createBufferSource();
-    noise.buffer = this.createNoiseBuffer(
+    noise.buffer = this.getCachedNoiseBuffer(
       ctx,
       id === 'night' || id === 'ocean' ? 'brown' : 'pink'
     );

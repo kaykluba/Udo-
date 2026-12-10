@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { BREATHING_PATTERNS, SOUND_TRACKS } from '../../data/seedCatalog';
 import { useWellness } from '../../context/WellnessContext';
+import { useMobileThumbBar } from '../../context/MobileThumbBarContext';
 import { BreathingVisualMode, SoundSourceId } from '../../types/wellness';
 import { audioEngine } from '../../utils/audioEngine';
 import { mobileBridge, useMediaSession } from '../../utils/mobileBridge';
@@ -243,10 +244,104 @@ export const BreathingStudio: React.FC = () => {
   });
 
   const recentBreathing = completedSessions.filter((s) => s.studio === 'Breathing').slice(0, 3);
+  const featuredPattern = BREATHING_PATTERNS[0];
+
+  const handleSaveBreathComplete = () => {
+    if (reflection.trim()) {
+      addJournalEntry({
+        mood: 'calm',
+        title: `${pattern.title} Reflection`,
+        body: reflection.trim(),
+        tags: ['breathing'],
+      });
+    } else {
+      showToast('Progress recorded.', 'success');
+    }
+    setReflection('');
+    navigate('dashboard', { tab: 'home' });
+  };
+
+  useMobileThumbBar(
+    view === 'breathing-home'
+      ? {
+          back: {
+            label: 'Back',
+            onClick: () => navigate('practice-hub', { tab: 'practice' }),
+          },
+          secondary: {
+            label: `Library (${BREATHING_PATTERNS.length})`,
+            onClick: () => navigate('breathing-library', { tab: 'practice' }),
+          },
+          primary: {
+            label: 'Begin Setup',
+            icon: <ZenPlayIcon filled className="w-4 h-4" />,
+            onClick: () => {
+              audioEngine.unlockAudio();
+              setSelectedBreathingId(featuredPattern.id);
+              navigate('breathing-setup', { tab: 'practice', id: featuredPattern.id });
+            },
+          },
+        }
+      : view === 'breathing-library'
+      ? {
+          back: {
+            label: 'Back',
+            onClick: () => navigate('breathing-home', { tab: 'practice' }),
+          },
+          primary: {
+            label: 'Setup Selected',
+            icon: <ZenPlayIcon filled className="w-4 h-4" />,
+            onClick: () => navigate('breathing-setup', { tab: 'practice', id: pattern.id }),
+          },
+        }
+      : view === 'breathing-details'
+      ? {
+          back: {
+            label: 'Back',
+            onClick: () => navigate('breathing-library', { tab: 'practice' }),
+          },
+          primary: {
+            label: 'Start Setup',
+            icon: <ZenPlayIcon filled className="w-4 h-4" />,
+            onClick: () => navigate('breathing-setup', { tab: 'practice', id: pattern.id }),
+          },
+        }
+      : view === 'breathing-setup'
+      ? {
+          back: {
+            label: 'Back',
+            onClick: () => navigate('breathing-details', { tab: 'practice', id: pattern.id }),
+          },
+          primary: {
+            label: 'Begin Breathing',
+            icon: <ZenPlayIcon filled className="w-4 h-4" />,
+            onClick: () => {
+              audioEngine.unlockAudio();
+              navigate('breathing-active', { tab: 'practice', id: pattern.id });
+            },
+          },
+        }
+      : view === 'breathing-complete'
+      ? {
+          secondary: {
+            label: 'Repeat',
+            icon: <ZenRotateBackIcon className="w-4 h-4" />,
+            onClick: () => {
+              audioEngine.unlockAudio();
+              navigate('breathing-active', { tab: 'practice', id: pattern.id });
+            },
+          },
+          primary: {
+            label: reflection.trim() ? 'Save & Home' : 'Return Home',
+            onClick: handleSaveBreathComplete,
+          },
+        }
+      : null
+  );
 
   // Screen 12 — Breathing Studio Home
   if (view === 'breathing-home') {
-    const featured = BREATHING_PATTERNS[0];
+    const featured = featuredPattern;
     return (
       <div className="space-y-6">
         <SectionHeading
@@ -254,9 +349,11 @@ export const BreathingStudio: React.FC = () => {
           subtitle="Synchronized organic visualizers, calm spoken pacing, and optional no-hold comfort modes."
           onBack={() => navigate('practice-hub', { tab: 'practice' })}
           action={
-            <SecondaryButton onClick={() => navigate('breathing-library', { tab: 'practice' })}>
-              Full Library ({BREATHING_PATTERNS.length})
-            </SecondaryButton>
+            <div className="hidden lg:block">
+              <SecondaryButton onClick={() => navigate('breathing-library', { tab: 'practice' })}>
+                Full Library ({BREATHING_PATTERNS.length})
+              </SecondaryButton>
+            </div>
           }
         />
 
@@ -377,7 +474,7 @@ export const BreathingStudio: React.FC = () => {
               key={cat}
               type="button"
               onClick={() => setCategoryFilter(cat)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+              className={`min-h-[44px] px-3.5 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
                 categoryFilter === cat
                   ? 'bg-[var(--pc-surface)] text-[var(--pc-charcoal)] shadow-xs'
                   : 'text-[var(--pc-muted)] hover:text-[var(--pc-charcoal)]'
@@ -411,7 +508,7 @@ export const BreathingStudio: React.FC = () => {
                       type="button"
                       aria-label={isSavedOffline ? `Remove ${b.title} offline save` : `Save ${b.title} offline`}
                       onClick={() => toggleOfflineSaved(b.id, b.title)}
-                      className="inline-flex items-center gap-1 text-xs text-[var(--pc-muted)] hover:text-[var(--pc-charcoal)] min-h-[32px] px-2 cursor-pointer"
+                      className="inline-flex items-center gap-1 text-xs text-[var(--pc-muted)] hover:text-[var(--pc-charcoal)] min-h-[44px] px-2.5 cursor-pointer"
                     >
                       <ZenBookmarkIcon
                         filled={isSavedOffline}
@@ -716,7 +813,7 @@ export const BreathingStudio: React.FC = () => {
                 audioEngine.unlockAudio();
                 setIsRunning((r) => !r);
               }}
-              className="inline-flex items-center gap-2 min-h-[46px] px-6 py-2.5 rounded-full bg-white text-[#16133B] font-semibold text-sm shadow-lg hover:scale-[1.02] active:scale-[0.98] transition-transform cursor-pointer"
+              className="inline-flex items-center gap-2 min-h-[48px] px-6 py-2.5 rounded-full bg-white text-[#16133B] font-semibold text-sm shadow-lg hover:scale-[1.02] active:scale-[0.98] transition-transform cursor-pointer"
             >
               {isRunning ? <ZenPauseIcon className="w-5 h-5" /> : <ZenPlayIcon filled className="w-5 h-5" />}
               {isRunning ? 'Pause' : 'Resume'}
@@ -733,7 +830,7 @@ export const BreathingStudio: React.FC = () => {
                 );
                 navigate('breathing-complete', { tab: 'practice' });
               }}
-              className="inline-flex items-center gap-2 min-h-[46px] px-4 py-2.5 rounded-full bg-black/32 hover:bg-black/48 border border-white/20 text-white font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 min-h-[48px] px-4 py-2.5 rounded-full bg-black/32 hover:bg-black/48 border border-white/20 text-white font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
             >
               <ZenStopIcon className="w-4 h-4" />
               Finish
@@ -755,7 +852,7 @@ export const BreathingStudio: React.FC = () => {
                       key={m.id}
                       type="button"
                       onClick={() => setBreathingVisual(m.id)}
-                      className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition-colors ${
+                      className={`min-h-[44px] px-3.5 py-2 rounded-full text-xs font-semibold cursor-pointer transition-colors ${
                         active ? 'bg-white text-[#16133B]' : 'text-white/85 hover:text-white'
                       }`}
                     >
@@ -873,23 +970,7 @@ export const BreathingStudio: React.FC = () => {
           </div>
 
           <div className="flex flex-col sm:flex-row gap-3 pt-2">
-            <PrimaryButton
-              fullWidth
-              onClick={() => {
-                if (reflection.trim()) {
-                  addJournalEntry({
-                    mood: 'calm',
-                    title: `${pattern.title} Reflection`,
-                    body: reflection.trim(),
-                    tags: ['breathing'],
-                  });
-                } else {
-                  showToast('Progress recorded.', 'success');
-                }
-                setReflection('');
-                navigate('dashboard', { tab: 'home' });
-              }}
-            >
+            <PrimaryButton fullWidth onClick={handleSaveBreathComplete}>
               {reflection.trim() ? 'Save & Return Home' : 'Return Home'}
             </PrimaryButton>
             <SecondaryButton

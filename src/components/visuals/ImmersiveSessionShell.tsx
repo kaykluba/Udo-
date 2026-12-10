@@ -21,6 +21,7 @@ interface ImmersiveSessionShellProps {
   backLabel?: string;
   topCenter?: React.ReactNode;
   topRight?: React.ReactNode;
+  stageBackdrop?: React.ReactNode;
   children: React.ReactNode;
   bottomControls?: React.ReactNode;
   footerNote?: React.ReactNode;
@@ -32,6 +33,7 @@ interface ImmersiveSessionShellProps {
   sheetTitle?: string;
   sheetContent?: React.ReactNode;
   autoHideMs?: number;
+  showBottomBack?: boolean;
   wakeLockReason?: string;
   dataAttributes?: Record<string, string | undefined>;
 }
@@ -51,6 +53,7 @@ export const ImmersiveSessionShell: React.FC<ImmersiveSessionShellProps> = ({
   backLabel = 'Go back',
   topCenter,
   topRight,
+  stageBackdrop,
   children,
   bottomControls,
   footerNote,
@@ -62,6 +65,7 @@ export const ImmersiveSessionShell: React.FC<ImmersiveSessionShellProps> = ({
   sheetTitle = 'Session Controls',
   sheetContent,
   autoHideMs = 3200,
+  showBottomBack = true,
   wakeLockReason = 'immersive-session',
   dataAttributes,
 }) => {
@@ -172,6 +176,9 @@ export const ImmersiveSessionShell: React.FC<ImmersiveSessionShellProps> = ({
         reducedMotion={reducedMotion}
       />
 
+      {/* Optional Full-Bleed Gradient-Blended Backdrop */}
+      {stageBackdrop}
+
       {/* Safe-area top chrome (auto-fades cleanly when immersed) */}
       <header
         className={`relative z-20 flex items-center justify-between gap-3 px-4 sm:px-8 pt-[max(1rem,env(safe-area-inset-top))] transition-all duration-500 ${topChromeVisibilityClass}`}
@@ -191,15 +198,15 @@ export const ImmersiveSessionShell: React.FC<ImmersiveSessionShellProps> = ({
       </header>
 
       {/* Pure centered distraction-free practice stage */}
-      <main className="relative z-10 flex-1 flex flex-col items-center justify-center px-5 sm:px-8 py-3 min-h-0 overflow-y-auto">
+      <main className="relative z-10 flex-1 flex flex-col items-center justify-center px-5 sm:px-8 py-2 min-h-0 overflow-y-auto">
         {children}
       </main>
 
       {/* Bottom control dock & optional swipe indicator dots */}
-      <footer className="relative z-20 px-4 sm:px-8 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-3">
+      <footer className="relative z-20 px-4 sm:px-8 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-2.5 bg-gradient-to-t from-black/55 via-black/20 to-transparent pt-4">
         {swipeDots && swipeDots.count > 1 && (
           <div
-            className="flex items-center justify-center gap-2"
+            className="flex items-center justify-center gap-1"
             role="tablist"
             aria-label="Atmosphere worlds"
           >
@@ -213,20 +220,37 @@ export const ImmersiveSessionShell: React.FC<ImmersiveSessionShellProps> = ({
                   aria-selected={active}
                   aria-label={`${swipeDots.labelPrefix || 'World'} ${idx + 1}`}
                   onClick={() => swipeDots.onSelect?.(idx)}
-                  className={`h-2.5 rounded-full transition-all duration-200 cursor-pointer ${
-                    active ? 'w-7 bg-white' : 'w-2.5 bg-white/45 hover:bg-white/70'
-                  }`}
-                />
+                  className="min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer"
+                >
+                  <span
+                    className={`h-2.5 rounded-full transition-all duration-200 ${
+                      active ? 'w-7 bg-white' : 'w-2.5 bg-white/45 hover:bg-white/70'
+                    }`}
+                  />
+                </button>
               );
             })}
           </div>
         )}
 
-        {bottomControls && (
+        {(bottomControls || showBottomBack) && (
           <div
-            className={`transition-all duration-500 flex flex-col items-center gap-2 ${chromeVisibilityClass}`}
+            className={`transition-all duration-500 flex flex-col items-center gap-2.5 ${chromeVisibilityClass}`}
           >
             {bottomControls}
+            {showBottomBack && (
+              <div className="w-full max-w-2xl flex items-center justify-center pt-0.5">
+                <button
+                  type="button"
+                  data-testid="immersive-bottom-back"
+                  onClick={onBack}
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[48px] px-5 py-2 rounded-full bg-black/42 hover:bg-black/60 border border-white/25 text-sm font-semibold text-white transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <ZenChevronLeftIcon className="w-4 h-4" />
+                  <span>{backLabel === 'Go back' ? 'Back' : backLabel}</span>
+                </button>
+              </div>
+            )}
           </div>
         )}
 
@@ -261,7 +285,7 @@ export const ImmersiveSessionShell: React.FC<ImmersiveSessionShellProps> = ({
                 type="button"
                 aria-label="Close controls"
                 onClick={onCloseSheet}
-                className="min-h-[44px] min-w-[44px] rounded-full bg-white/12 hover:bg-white/22 flex items-center justify-center text-white cursor-pointer transition-colors"
+                className="min-h-[48px] min-w-[48px] rounded-full bg-white/12 hover:bg-white/22 flex items-center justify-center text-white cursor-pointer transition-colors"
               >
                 <ZenCloseIcon className="w-5 h-5" />
               </button>

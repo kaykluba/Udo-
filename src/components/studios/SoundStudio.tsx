@@ -7,6 +7,7 @@ import {
   SOUND_TRACKS,
 } from '../../data/seedCatalog';
 import { useWellness } from '../../context/WellnessContext';
+import { useMobileThumbBar } from '../../context/MobileThumbBarContext';
 import { SoundLayerConfig, SoundLayerGroup, SoundSourceId } from '../../types/wellness';
 import { audioEngine } from '../../utils/audioEngine';
 import {
@@ -17,6 +18,7 @@ import {
 } from '../../utils/wellnessLogic';
 import { SpatialRadar } from '../audio/SpatialRadar';
 import { ImmersiveSessionShell } from '../visuals/ImmersiveSessionShell';
+import { FullBleedStageBackdrop, GradientHeroBanner } from '../ui/EditorialPrimitives';
 import { FluidCard, SoundIconTile } from '../ui/FluidCard';
 import {
   CalmButton,
@@ -321,6 +323,162 @@ export const SoundStudio: React.FC = () => {
     navigate('sound-mixer', { tab: 'practice' });
   };
 
+  const activeFreqText = summarizeFrequencyText(pureToneId, binauralId);
+  const currentAlbum = AUDIO_ALBUMS.find((a) => a.id === selectedAlbumId) || AUDIO_ALBUMS[0];
+
+  const handleSaveCustomMix = () => {
+    if (!mixName.trim()) {
+      showToast('Please enter a name for your mix.', 'warning');
+      return;
+    }
+    if (draftLayers.length === 0 && pureToneId === 'none' && binauralId === 'none') {
+      showToast('Activate at least one sound or frequency layer first.', 'warning');
+      return;
+    }
+    saveCustomMix({
+      id: `mix-${Date.now()}`,
+      name: mixName.trim(),
+      layers: draftLayers,
+      pureToneId,
+      pureToneVolume,
+      binauralId,
+      binauralVolume,
+      timerMinutes,
+    });
+  };
+
+  useMobileThumbBar(
+    view === 'sound-home'
+      ? {
+          back: {
+            label: 'Back',
+            onClick: () => navigate('practice-hub', { tab: 'practice' }),
+          },
+          secondary: {
+            label: preferences.audio.spatial8DEnabled ? '8D: On' : '8D: Off',
+            icon: (
+              <ZenHeadphonesIcon
+                className="w-4 h-4"
+                animated={preferences.audio.spatial8DEnabled}
+              />
+            ),
+            onClick: () => {
+              audioEngine.unlockAudio();
+              setSpatial8DEnabled(!preferences.audio.spatial8DEnabled);
+            },
+          },
+          primary: {
+            label: 'Open Mixer',
+            icon: <ZenSlidersIcon className="w-4 h-4" />,
+            onClick: () => navigate('sound-mixer', { tab: 'practice' }),
+          },
+        }
+      : view === 'sound-albums'
+      ? {
+          back: {
+            label: 'Back',
+            onClick: () => navigate('sound-home', { tab: 'practice' }),
+          },
+          primary: {
+            label: 'Open Sound Mixer',
+            icon: <ZenSlidersIcon className="w-4 h-4" />,
+            onClick: () => navigate('sound-mixer', { tab: 'practice' }),
+          },
+        }
+      : view === 'sound-album-details'
+      ? {
+          back: {
+            label: 'Back',
+            onClick: () => navigate(albumReturnView || 'sound-albums', { tab: 'practice' }),
+          },
+          secondary: {
+            label: 'Mixer',
+            icon: <ZenSlidersIcon className="w-4 h-4" />,
+            onClick: () => {
+              const first = currentAlbum.tracks[0];
+              loadIntoMixer({
+                name: `${currentAlbum.title} Remix`,
+                layers: first.layers,
+                pureToneId: first.pureToneId,
+                pureToneVolume: first.pureToneVolume,
+                binauralId: first.binauralId,
+                binauralVolume: first.binauralVolume,
+                timerMinutes: first.durationMinutes,
+              });
+            },
+          },
+          primary: {
+            label: 'Start Album',
+            icon: <ZenPlayIcon filled className="w-4 h-4" />,
+            onClick: () => {
+              audioEngine.unlockAudio();
+              startAlbumTrack(currentAlbum.id, 0);
+              navigate(albumReturnView === 'sleep-home' ? 'sleep-player' : 'sound-player', {
+                tab: 'practice',
+              });
+            },
+          },
+        }
+      : view === 'sound-library'
+      ? {
+          back: {
+            label: 'Back',
+            onClick: () => navigate('sound-home', { tab: 'practice' }),
+          },
+          primary: {
+            label: `Open Mixer (${draftLayers.length})`,
+            icon: <ZenLayersIcon className="w-4 h-4" />,
+            onClick: () => navigate('sound-mixer', { tab: 'practice' }),
+          },
+        }
+      : view === 'sound-binaural'
+      ? {
+          back: {
+            label: 'Back',
+            onClick: () => navigate('sound-home', { tab: 'practice' }),
+          },
+          primary: {
+            label: 'Open Mixer',
+            icon: <ZenSlidersIcon className="w-4 h-4" />,
+            onClick: () => navigate('sound-mixer', { tab: 'practice' }),
+          },
+        }
+      : view === 'sound-mixer'
+      ? {
+          back: {
+            label: 'Back',
+            onClick: () => navigate('sound-home', { tab: 'practice' }),
+          },
+          secondary: {
+            label: 'Save Mix',
+            icon: <ZenSaveIcon className="w-4 h-4" />,
+            onClick: handleSaveCustomMix,
+          },
+          primary: {
+            label: `Play Mix (${draftLayers.length})`,
+            icon: <ZenPlayIcon filled className="w-4 h-4" />,
+            disabled: draftLayers.length === 0 && pureToneId === 'none' && binauralId === 'none',
+            onClick: () => {
+              audioEngine.unlockAudio();
+              startAudioMix({
+                title: mixName.trim() || 'Custom Sanctuary Mix',
+                subtitle: `${draftLayers.length} Active Layers${
+                  activeFreqText ? ` · ${activeFreqText}` : ''
+                }`,
+                layers: draftLayers,
+                pureToneId,
+                pureToneVolume,
+                binauralId,
+                binauralVolume,
+                timerMinutes,
+              });
+              navigate('sound-player', { tab: 'practice' });
+            },
+          },
+        }
+      : null
+  );
+
   // Screen 28 — Sound Studio Home
   if (view === 'sound-home') {
     return (
@@ -330,7 +488,7 @@ export const SoundStudio: React.FC = () => {
           subtitle="13 live procedural stems, 6+ layer soundboard, multi-track albums, pure 528/696 Hz tones, and stereo 3/6/40 Hz pulses."
           onBack={() => navigate('practice-hub', { tab: 'practice' })}
           action={
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="hidden lg:flex flex-wrap items-center gap-2">
               <SecondaryButton
                 aria-pressed={preferences.audio.spatial8DEnabled}
                 onClick={() => {
@@ -349,47 +507,42 @@ export const SoundStudio: React.FC = () => {
           }
         />
 
-        <SurfaceCard padding="none" elevated className="overflow-hidden">
-          <div className="grid grid-cols-1 md:grid-cols-12 items-stretch">
-            <div className="md:col-span-5 min-h-[210px]">
-              <ResilientImage
-                src={SANCTUARY_IMAGES.sound}
-                alt="Handcrafted brass Tibetan singing bowls on linen cloth"
-                className="w-full h-full object-cover"
-              />
+        <GradientHeroBanner
+          image={SANCTUARY_IMAGES.sound}
+          imageAlt="Handcrafted brass Tibetan singing bowls on linen cloth"
+          variant="surface"
+        >
+          <div className="space-y-4">
+            <div>
+              <div className="text-xs font-semibold text-[var(--pc-accent)]">
+                Multi-Layer Sanctuary · 13 Audio Stems
+              </div>
+              <h3 className="font-display text-2xl sm:text-[32px] font-semibold text-[var(--pc-charcoal)] mt-1 leading-tight">
+                Rain, thunder, frogs, crickets &amp; harmonic tones
+              </h3>
+              <p className="text-sm text-[var(--pc-muted)] mt-2 leading-relaxed">
+                Stack 6+ independent wildlife and weather layers simultaneously, explore curated
+                multi-track beat tapes and sleep albums, or blend 528 Hz, 696 Hz, 40 Hz, 6 Hz,
+                and 3 Hz frequencies live.
+              </p>
             </div>
-            <div className="md:col-span-7 p-6 flex flex-col justify-between gap-4">
-              <div>
-                <div className="text-xs font-semibold text-[var(--pc-accent)]">
-                  Multi-Layer Sanctuary · 13 Audio Stems
-                </div>
-                <h3 className="font-display text-2xl sm:text-[28px] font-semibold text-[var(--pc-charcoal)] mt-1">
-                  Rain, thunder, frogs, crickets &amp; harmonic tones
-                </h3>
-                <p className="text-sm text-[var(--pc-muted)] mt-2 leading-relaxed">
-                  Stack 6+ independent wildlife and weather layers simultaneously, explore curated
-                  multi-track beat tapes and sleep albums, or blend 528 Hz, 696 Hz, 40 Hz, 6 Hz,
-                  and 3 Hz frequencies live.
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-2.5">
-                <PrimaryButton onClick={() => navigate('sound-albums', { tab: 'practice' })}>
-                  <ZenDiscIcon className="w-5 h-5" />
-                  Albums &amp; Beat Tapes
-                </PrimaryButton>
-                <SecondaryButton onClick={() => navigate('sound-library', { tab: 'practice' })}>
-                  13-Stem Library
-                </SecondaryButton>
-                <SecondaryButton onClick={() => navigate('sound-binaural', { tab: 'practice' })}>
-                  528 / 696 / 40 / 6 / 3 Hz
-                </SecondaryButton>
-                <CalmButton onClick={() => navigate('sound-player', { tab: 'practice' })}>
-                  Active Player
-                </CalmButton>
-              </div>
+            <div className="flex flex-wrap gap-2.5">
+              <PrimaryButton onClick={() => navigate('sound-albums', { tab: 'practice' })}>
+                <ZenDiscIcon className="w-5 h-5" />
+                Albums &amp; Beat Tapes
+              </PrimaryButton>
+              <SecondaryButton onClick={() => navigate('sound-library', { tab: 'practice' })}>
+                13-Stem Library
+              </SecondaryButton>
+              <SecondaryButton onClick={() => navigate('sound-binaural', { tab: 'practice' })}>
+                528 / 696 / 40 / 6 / 3 Hz
+              </SecondaryButton>
+              <CalmButton onClick={() => navigate('sound-player', { tab: 'practice' })}>
+                Active Player
+              </CalmButton>
             </div>
           </div>
-        </SurfaceCard>
+        </GradientHeroBanner>
 
         {/* Soothing Fluid Sound Worlds Carousel / Grid */}
         <section className="space-y-3">
@@ -452,58 +605,67 @@ export const SoundStudio: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate('sound-albums', { tab: 'practice' })}
-              className="text-xs font-medium text-[#1B3B2B] dark:text-[#D4AF37] hover:underline cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center min-h-[44px] px-2 -mr-2 text-xs font-medium text-[#1B3B2B] dark:text-[#D4AF37] hover:underline cursor-pointer whitespace-nowrap"
             >
               View all {AUDIO_ALBUMS.length} albums
             </button>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
             {AUDIO_ALBUMS.slice(0, 3).map((album) => {
               const totalMin = album.tracks.reduce((acc, t) => acc + t.durationMinutes, 0);
               return (
-                <SurfaceCard key={album.id} interactive className="flex flex-col justify-between gap-4">
-                  <div className="flex items-start gap-3.5">
-                    <div className="w-20 h-20 rounded-xl overflow-hidden shrink-0 border border-[var(--pc-border)]">
-                      <ResilientImage
-                        src={album.coverImage}
-                        alt={album.title}
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-xs text-[var(--pc-muted)]">
+                <article
+                  key={album.id}
+                  className="group relative rounded-3xl overflow-hidden border border-[var(--pc-border)] shadow-md min-h-[300px] flex flex-col justify-end text-white transition-transform duration-200 hover:-translate-y-0.5"
+                >
+                  <ResilientImage
+                    src={album.coverImage}
+                    alt={album.title}
+                    className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                  />
+                  <div
+                    className="absolute inset-0 bg-gradient-to-t from-[#0B1F17]/95 via-[#0B1F17]/65 to-transparent"
+                    aria-hidden="true"
+                  />
+                  <div className="relative z-10 p-6 pt-24 space-y-3">
+                    <div>
+                      <div className="text-xs font-medium text-[#E3C565]">
                         {album.kind} · {album.tracks.length} tracks · {totalMin}m
                       </div>
-                      <h4 className="font-display text-lg font-medium text-[var(--pc-charcoal)] mt-0.5 leading-snug">
+                      <h4 className="font-display text-2xl font-semibold text-white mt-0.5 leading-snug">
                         {album.title}
                       </h4>
-                      <p className="text-xs text-[var(--pc-muted)] mt-1 line-clamp-2">
+                      <p className="text-xs text-white/85 mt-1 line-clamp-2 leading-relaxed">
                         {album.subtitle}
                       </p>
                     </div>
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          audioEngine.unlockAudio();
+                          startAlbumTrack(album.id, 0);
+                          navigate('sound-player', { tab: 'practice' });
+                        }}
+                        className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-full bg-white text-[#16133B] hover:bg-[#EAE7FF] text-xs font-semibold shadow-md transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        <ZenPlayIcon filled className="w-4 h-4" />
+                        Play Album
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAlbumReturnView('sound-home');
+                          setSelectedAlbumId(album.id);
+                          navigate('sound-album-details', { tab: 'practice', id: album.id });
+                        }}
+                        className="inline-flex items-center min-h-[44px] px-4 py-2 rounded-full bg-black/35 hover:bg-black/55 border border-white/25 text-xs font-semibold text-white transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        Tracklist
+                      </button>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <PrimaryButton
-                      onClick={() => {
-                        audioEngine.unlockAudio();
-                        startAlbumTrack(album.id, 0);
-                        navigate('sound-player', { tab: 'practice' });
-                      }}
-                    >
-                      <ZenPlayIcon filled className="w-5 h-5" />
-                      Play Album
-                    </PrimaryButton>
-                    <SecondaryButton
-                      onClick={() => {
-                        setAlbumReturnView('sound-home');
-                        setSelectedAlbumId(album.id);
-                        navigate('sound-album-details', { tab: 'practice', id: album.id });
-                      }}
-                    >
-                      Tracklist
-                    </SecondaryButton>
-                  </div>
-                </SurfaceCard>
+                </article>
               );
             })}
           </div>
@@ -518,7 +680,7 @@ export const SoundStudio: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate('sound-mixer', { tab: 'practice' })}
-              className="text-xs font-medium text-[#1B3B2B] dark:text-[#D4AF37] hover:underline cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center min-h-[44px] px-2 -mr-2 text-xs font-medium text-[#1B3B2B] dark:text-[#D4AF37] hover:underline cursor-pointer whitespace-nowrap"
             >
               Build custom mix
             </button>
@@ -574,7 +736,7 @@ export const SoundStudio: React.FC = () => {
                           timerMinutes: norm.timerMinutes,
                         })
                       }
-                      className="min-h-[42px] min-w-[42px] flex items-center justify-center rounded-xl text-[var(--pc-muted)] hover:text-[#1B3B2B] dark:hover:text-[#D4AF37] cursor-pointer"
+                      className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[var(--pc-muted)] hover:text-[#1B3B2B] dark:hover:text-[#D4AF37] cursor-pointer"
                     >
                       <ZenSlidersIcon className="w-5 h-5" />
                     </button>
@@ -582,7 +744,7 @@ export const SoundStudio: React.FC = () => {
                       type="button"
                       aria-label={`Delete mix ${rawMix.name}`}
                       onClick={() => deleteSavedMix(rawMix.id)}
-                      className="min-h-[42px] min-w-[42px] flex items-center justify-center rounded-xl text-[var(--pc-muted)] hover:text-rose-600 cursor-pointer"
+                      className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[var(--pc-muted)] hover:text-rose-600 cursor-pointer"
                     >
                       <ZenTrashIcon className="w-5 h-5" />
                     </button>
@@ -605,10 +767,12 @@ export const SoundStudio: React.FC = () => {
           subtitle="Multi-track sound journeys, nocturnal sleep albums, and focus frequency suites."
           onBack={() => navigate('sound-home', { tab: 'practice' })}
           action={
-            <SecondaryButton onClick={() => navigate('sound-mixer', { tab: 'practice' })}>
-              <ZenSlidersIcon className="w-5 h-5" />
-              Open Sound Mixer
-            </SecondaryButton>
+            <div className="hidden lg:block">
+              <SecondaryButton onClick={() => navigate('sound-mixer', { tab: 'practice' })}>
+                <ZenSlidersIcon className="w-5 h-5" />
+                Open Sound Mixer
+              </SecondaryButton>
+            </div>
           }
         />
 
@@ -617,14 +781,18 @@ export const SoundStudio: React.FC = () => {
             const totalMin = album.tracks.reduce((acc, t) => acc + t.durationMinutes, 0);
             return (
               <SurfaceCard key={album.id} padding="none" className="overflow-hidden flex flex-col">
-                <div className="aspect-square w-full overflow-hidden border-b border-[var(--pc-border)]">
+                <div className="relative h-64 sm:h-72 w-full overflow-hidden">
                   <ResilientImage
                     src={album.coverImage}
                     alt={`${album.title} album cover`}
                     className="w-full h-full object-cover"
                   />
+                  <div
+                    className="absolute inset-0 bg-gradient-to-t from-[var(--pc-surface)] via-[var(--pc-surface)]/35 to-transparent"
+                    aria-hidden="true"
+                  />
                 </div>
-                <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+                <div className="relative -mt-6 p-5 pt-2 flex-1 flex flex-col justify-between gap-4">
                   <div className="space-y-1.5">
                     <div className="text-xs text-[var(--pc-muted)]">
                       {album.kind} · {album.tracks.length} tracks · {totalMin} min total
@@ -699,7 +867,7 @@ export const SoundStudio: React.FC = () => {
     return (
       <div className="max-w-4xl mx-auto space-y-6">
         {/* Seamless Edge-Faded Top Hero */}
-        <div className="relative rounded-3xl overflow-hidden border border-[var(--pc-border)] min-h-[340px] sm:min-h-[380px] flex flex-col justify-between">
+        <div className="relative rounded-3xl overflow-hidden border border-[var(--pc-border)] min-h-[360px] sm:min-h-[420px] flex flex-col justify-between">
           <ResilientImage
             src={album.coverImage}
             alt={album.title}
@@ -707,7 +875,7 @@ export const SoundStudio: React.FC = () => {
           />
           {/* Soft seamless bottom fade dissolving artwork smoothly */}
           <div
-            className="absolute inset-0 bg-gradient-to-t from-[#0B1F17] via-[#0B1F17]/65 to-[#0B1F17]/20"
+            className="absolute inset-0 bg-gradient-to-t from-[#0B1F17] via-[#0B1F17]/60 to-black/15"
             aria-hidden="true"
           />
 
@@ -724,7 +892,7 @@ export const SoundStudio: React.FC = () => {
             <button
               type="button"
               onClick={() => toggleOfflineSaved(album.id, album.title)}
-              className="inline-flex items-center gap-2 min-h-[40px] px-3.5 py-1.5 rounded-full bg-[#0B1F17]/55 backdrop-blur-md border border-white/15 text-xs font-medium text-[#F6F4EE] hover:bg-[#0B1F17]/80 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-full bg-[#0B1F17]/55 backdrop-blur-md border border-white/15 text-xs font-medium text-[#F6F4EE] hover:bg-[#0B1F17]/80 transition-colors cursor-pointer"
             >
               <ZenBookmarkIcon
                 filled={isOffline}
@@ -889,10 +1057,12 @@ export const SoundStudio: React.FC = () => {
           subtitle="Weather, night wildlife, frogs, crickets, owls, and warm acoustic rooms — play solo or stack in the mixer."
           onBack={() => navigate('sound-home', { tab: 'practice' })}
           action={
-            <PrimaryButton onClick={() => navigate('sound-mixer', { tab: 'practice' })}>
-              <ZenLayersIcon className="w-5 h-5" />
-              Open Sound Mixer ({draftLayers.length})
-            </PrimaryButton>
+            <div className="hidden lg:block">
+              <PrimaryButton onClick={() => navigate('sound-mixer', { tab: 'practice' })}>
+                <ZenLayersIcon className="w-5 h-5" />
+                Open Sound Mixer ({draftLayers.length})
+              </PrimaryButton>
+            </div>
           }
         />
 
@@ -974,10 +1144,12 @@ export const SoundStudio: React.FC = () => {
           subtitle="528 Hz, 696 Hz, 432 Hz, 174 Hz pure tones plus 3 Hz, 6 Hz, 40 Hz, and 10 Hz stereo binaural pulses."
           onBack={() => navigate('sound-home', { tab: 'practice' })}
           action={
-            <SecondaryButton onClick={() => navigate('sound-mixer', { tab: 'practice' })}>
-              <ZenSlidersIcon className="w-5 h-5" />
-              Combine in Mixer
-            </SecondaryButton>
+            <div className="hidden lg:block">
+              <SecondaryButton onClick={() => navigate('sound-mixer', { tab: 'practice' })}>
+                <ZenSlidersIcon className="w-5 h-5" />
+                Combine in Mixer
+              </SecondaryButton>
+            </div>
           }
         />
 
@@ -1115,7 +1287,6 @@ export const SoundStudio: React.FC = () => {
 
   // Screen 31 — 6+ Layer Live Soundboard Mixer
   if (view === 'sound-mixer') {
-    const activeFreqText = summarizeFrequencyText(pureToneId, binauralId);
     return (
       <div className="space-y-6">
         <SectionHeading
@@ -1123,7 +1294,7 @@ export const SoundStudio: React.FC = () => {
           subtitle="Combine 6+ independent weather, wildlife, and acoustic stems alongside pure tones and binaural frequencies."
           onBack={() => navigate('sound-home', { tab: 'practice' })}
           action={
-            <div className="flex items-center gap-2">
+            <div className="hidden lg:flex items-center gap-2">
               <PrimaryButton
                 disabled={draftLayers.length === 0 && pureToneId === 'none' && binauralId === 'none'}
                 onClick={() => {
@@ -1204,7 +1375,7 @@ export const SoundStudio: React.FC = () => {
                     }
                     showToast(`Loaded "${recipe.label}" into mixer.`, 'calm');
                   }}
-                  className="min-h-[38px] px-3 py-1.5 rounded-xl border border-[var(--pc-border)] text-xs font-medium text-[var(--pc-charcoal)] hover:bg-[#E7ECE6]/70 dark:hover:bg-[#1A3C2D] cursor-pointer transition-colors whitespace-nowrap"
+                  className="min-h-[44px] px-3.5 py-2 rounded-xl border border-[var(--pc-border)] text-xs font-medium text-[var(--pc-charcoal)] hover:bg-[#E7ECE6]/70 dark:hover:bg-[#1A3C2D] cursor-pointer transition-colors whitespace-nowrap"
                 >
                   {recipe.label}
                 </button>
@@ -1216,7 +1387,7 @@ export const SoundStudio: React.FC = () => {
                     setDraftLayers([]);
                     if (liveSync && audioState.isPlaying) updateActiveMixLayers([]);
                   }}
-                  className="min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-medium text-[var(--pc-muted)] hover:text-rose-600 cursor-pointer whitespace-nowrap"
+                  className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-medium text-[var(--pc-muted)] hover:text-rose-600 cursor-pointer whitespace-nowrap"
                 >
                   Clear layers
                 </button>
@@ -1355,7 +1526,7 @@ export const SoundStudio: React.FC = () => {
                   key={m}
                   type="button"
                   onClick={() => setTimerMinutes(m)}
-                  className={`min-h-[40px] px-3.5 rounded-xl border text-xs font-medium cursor-pointer transition-colors ${
+                  className={`min-h-[44px] px-3.5 rounded-xl border text-xs font-medium cursor-pointer transition-colors ${
                     timerMinutes === m
                       ? 'bg-[#1B3B2B] text-[#F6F4EE] border-[#1B3B2B] dark:bg-[#D4AF37] dark:text-[#0B1F17] dark:border-[#D4AF37]'
                       : 'border-[var(--pc-border)] text-[var(--pc-charcoal)] hover:bg-[#E7ECE6]/55 dark:hover:bg-[#1A3C2D]'
@@ -1390,28 +1561,7 @@ export const SoundStudio: React.FC = () => {
               <ZenPlayIcon filled className="w-5 h-5" />
               Play {draftLayers.length}-Layer Mix
             </PrimaryButton>
-            <SecondaryButton
-              onClick={() => {
-                if (!mixName.trim()) {
-                  showToast('Please enter a name for your mix.', 'warning');
-                  return;
-                }
-                if (draftLayers.length === 0 && pureToneId === 'none' && binauralId === 'none') {
-                  showToast('Activate at least one sound or frequency layer first.', 'warning');
-                  return;
-                }
-                saveCustomMix({
-                  id: `mix-${Date.now()}`,
-                  name: mixName.trim(),
-                  layers: draftLayers,
-                  pureToneId,
-                  pureToneVolume,
-                  binauralId,
-                  binauralVolume,
-                  timerMinutes,
-                });
-              }}
-            >
+            <SecondaryButton onClick={handleSaveCustomMix}>
               <ZenSaveIcon className="w-5 h-5" />
               Save Multi-Layer Mix
             </SecondaryButton>
@@ -1451,6 +1601,16 @@ export const SoundStudio: React.FC = () => {
       });
     };
 
+    const worldBackdropImage = activeAlbum
+      ? activeAlbum.coverImage
+      : activeWorld.id === 'world-waves'
+      ? SANCTUARY_IMAGES.albumWaters
+      : activeWorld.id === 'world-rain'
+      ? SANCTUARY_IMAGES.albumMonsoon
+      : activeWorld.id === 'world-night'
+      ? SANCTUARY_IMAGES.albumCanopy
+      : SANCTUARY_IMAGES.sound;
+
     return (
       <ImmersiveSessionShell
         paletteId={activeWorld.auroraId}
@@ -1459,6 +1619,12 @@ export const SoundStudio: React.FC = () => {
         paused={!isActuallyPlaying}
         reducedMotion={preferences.accessibility.reducedMotion}
         dataAttributes={{ 'data-sound-world': activeWorld.id }}
+        stageBackdrop={
+          <FullBleedStageBackdrop
+            image={worldBackdropImage}
+            alt={activeAlbum ? activeAlbum.title : `${activeWorld.label} sanctuary backdrop`}
+          />
+        }
         onBack={() => {
           setAudioDrawerOpen(false);
           navigate(activeAlbum ? 'sound-album-details' : 'sound-home', {
@@ -1485,57 +1651,122 @@ export const SoundStudio: React.FC = () => {
           </div>
         }
         bottomControls={
-          <div className="w-full max-w-2xl flex flex-wrap items-center justify-center gap-2">
-            {/* Compact World Pills for accessible tap switching + swipe clarity */}
-            <div className="flex items-center gap-1 p-1 rounded-full bg-black/32 border border-white/18 overflow-x-auto max-w-full">
-              {SOOTHING_WORLDS.map((w, idx) => {
-                const selected = w.id === activeWorld.id;
-                return (
-                  <button
-                    key={w.id}
-                    type="button"
-                    onClick={() => activateWorldByIndex(idx)}
-                    className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                      selected ? 'bg-white text-[#16133B]' : 'text-white/85 hover:text-white'
-                    }`}
-                  >
-                    {w.label}
-                  </button>
-                );
-              })}
+          <div className="w-full max-w-2xl flex flex-col items-center gap-3">
+            {/* Primary Playback Transport Controls in Lower Thumb Arc */}
+            <div className="flex items-center justify-center gap-3">
+              {activeAlbum && (
+                <button
+                  type="button"
+                  aria-label="Previous track"
+                  onClick={() => {
+                    audioEngine.unlockAudio();
+                    prevAlbumTrack();
+                  }}
+                  className="inline-flex items-center justify-center min-h-[48px] min-w-[48px] px-3.5 rounded-full bg-black/35 hover:bg-black/50 border border-white/20 text-white cursor-pointer transition-colors"
+                >
+                  <ZenSkipBackIcon className="w-5 h-5" />
+                </button>
+              )}
+
+              <button
+                type="button"
+                aria-label={isActuallyPlaying ? 'Pause audio' : 'Start playback'}
+                onClick={() => {
+                  audioEngine.unlockAudio();
+                  if (audioState.isPlaying) {
+                    toggleAudioPause();
+                  } else {
+                    startAudioMix({
+                      title: audioState.title,
+                      subtitle: audioState.subtitle,
+                      layers: audioState.layers,
+                      pureToneId: audioState.pureToneId,
+                      pureToneVolume: audioState.pureToneVolume,
+                      binauralId: audioState.binauralId,
+                      binauralVolume: audioState.binauralVolume,
+                      activeAlbumId: audioState.activeAlbumId,
+                      activeTrackIndex: audioState.activeTrackIndex,
+                      timerMinutes: audioState.timerMinutes,
+                      fadeOut: audioState.fadeOut,
+                    });
+                  }
+                }}
+                className="w-16 h-16 rounded-full bg-white text-[#16133B] shadow-2xl flex items-center justify-center hover:scale-105 active:scale-95 transition-transform cursor-pointer shrink-0"
+              >
+                {isActuallyPlaying ? (
+                  <ZenPauseIcon className="w-7 h-7" />
+                ) : (
+                  <ZenPlayIcon filled className="w-7 h-7 ml-0.5" />
+                )}
+              </button>
+
+              {activeAlbum && (
+                <button
+                  type="button"
+                  aria-label="Next track"
+                  onClick={() => {
+                    audioEngine.unlockAudio();
+                    nextAlbumTrack();
+                  }}
+                  className="inline-flex items-center justify-center min-h-[48px] min-w-[48px] px-3.5 rounded-full bg-black/35 hover:bg-black/50 border border-white/20 text-white cursor-pointer transition-colors"
+                >
+                  <ZenSkipForwardIcon className="w-5 h-5" />
+                </button>
+              )}
             </div>
 
-            <button
-              type="button"
-              aria-expanded={audioDrawerOpen}
-              onClick={() => setAudioDrawerOpen(true)}
-              className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-full bg-black/32 hover:bg-black/48 border border-white/20 text-white text-xs sm:text-sm font-semibold cursor-pointer transition-colors"
-            >
-              <ZenHeadphonesIcon
-                className="w-4 h-4"
-                animated={preferences.audio.spatial8DEnabled && isActuallyPlaying}
-              />
-              <span>8D &amp; Mixer</span>
-            </button>
+            {/* Secondary World & Spatial Controls */}
+            <div className="w-full flex flex-wrap items-center justify-center gap-2">
+              <div className="flex items-center gap-1 p-1 rounded-full bg-black/32 border border-white/18 overflow-x-auto max-w-full">
+                {SOOTHING_WORLDS.map((w, idx) => {
+                  const selected = w.id === activeWorld.id;
+                  return (
+                    <button
+                      key={w.id}
+                      type="button"
+                      onClick={() => activateWorldByIndex(idx)}
+                      className={`min-h-[44px] px-3.5 py-2 rounded-full text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                        selected ? 'bg-white text-[#16133B]' : 'text-white/85 hover:text-white'
+                      }`}
+                    >
+                      {w.label}
+                    </button>
+                  );
+                })}
+              </div>
 
-            <button
-              type="button"
-              onClick={() =>
-                loadIntoMixer({
-                  name: audioState.title,
-                  layers: audioState.layers,
-                  pureToneId: audioState.pureToneId,
-                  pureToneVolume: audioState.pureToneVolume,
-                  binauralId: audioState.binauralId,
-                  binauralVolume: audioState.binauralVolume,
-                  timerMinutes: audioState.timerMinutes,
-                })
-              }
-              className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-full bg-black/32 hover:bg-black/48 border border-white/20 text-white text-xs font-semibold cursor-pointer transition-colors"
-            >
-              <ZenSlidersIcon className="w-4 h-4" />
-              <span>Full Mixer</span>
-            </button>
+              <button
+                type="button"
+                aria-expanded={audioDrawerOpen}
+                onClick={() => setAudioDrawerOpen(true)}
+                className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-full bg-black/32 hover:bg-black/48 border border-white/20 text-white text-xs sm:text-sm font-semibold cursor-pointer transition-colors"
+              >
+                <ZenHeadphonesIcon
+                  className="w-4 h-4"
+                  animated={preferences.audio.spatial8DEnabled && isActuallyPlaying}
+                />
+                <span>8D &amp; Mixer</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  loadIntoMixer({
+                    name: audioState.title,
+                    layers: audioState.layers,
+                    pureToneId: audioState.pureToneId,
+                    pureToneVolume: audioState.pureToneVolume,
+                    binauralId: audioState.binauralId,
+                    binauralVolume: audioState.binauralVolume,
+                    timerMinutes: audioState.timerMinutes,
+                  })
+                }
+                className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-full bg-black/32 hover:bg-black/48 border border-white/20 text-white text-xs font-semibold cursor-pointer transition-colors"
+              >
+                <ZenSlidersIcon className="w-4 h-4" />
+                <span>Full Mixer</span>
+              </button>
+            </div>
           </div>
         }
         footerNote="Swipe left or right to drift between sound worlds · Tap 8D & Mixer for spatial radar"
@@ -1563,7 +1794,7 @@ export const SoundStudio: React.FC = () => {
                     audioEngine.unlockAudio();
                     prevAlbumTrack();
                   }}
-                  className="inline-flex items-center gap-1.5 min-h-[42px] px-4 rounded-xl bg-white/12 hover:bg-white/20 text-xs font-semibold text-white cursor-pointer"
+                  className="inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-xl bg-white/12 hover:bg-white/20 text-xs font-semibold text-white cursor-pointer"
                 >
                   <ZenSkipBackIcon className="w-4 h-4" />
                   Prev Track
@@ -1577,7 +1808,7 @@ export const SoundStudio: React.FC = () => {
                     audioEngine.unlockAudio();
                     nextAlbumTrack();
                   }}
-                  className="inline-flex items-center gap-1.5 min-h-[42px] px-4 rounded-xl bg-white/12 hover:bg-white/20 text-xs font-semibold text-white cursor-pointer"
+                  className="inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-xl bg-white/12 hover:bg-white/20 text-xs font-semibold text-white cursor-pointer"
                 >
                   Next Track
                   <ZenSkipForwardIcon className="w-4 h-4" />
@@ -1611,7 +1842,7 @@ export const SoundStudio: React.FC = () => {
                   key={m}
                   type="button"
                   onClick={() => setSleepTimerMinutes(m, true)}
-                  className={`min-h-[38px] px-3.5 rounded-xl text-xs font-semibold cursor-pointer transition-colors ${
+                  className={`min-h-[44px] px-3.5 rounded-xl text-xs font-semibold cursor-pointer transition-colors ${
                     audioState.timerMinutes === m
                       ? 'bg-white text-[#16133B]'
                       : 'bg-white/10 text-white border border-white/15 hover:bg-white/20'
@@ -1655,27 +1886,19 @@ export const SoundStudio: React.FC = () => {
           </div>
         }
       >
-        {/* Pure Unboxed Center Sound World Focus */}
-        <div className="flex flex-col items-center justify-center text-center max-w-lg mx-auto space-y-6">
-          {activeAlbum ? (
-            <div className="w-36 h-36 sm:w-44 sm:h-44 rounded-3xl overflow-hidden border-2 border-white/35 shadow-2xl">
-              <ResilientImage
-                src={activeAlbum.coverImage}
-                alt={activeAlbum.title}
-                className="w-full h-full object-cover"
-              />
-            </div>
-          ) : (
-            <div className="relative w-32 h-32 sm:w-40 sm:h-40 rounded-full bg-white/14 border border-white/30 flex items-center justify-center shadow-2xl">
-              <WorldStemIcon className="w-16 h-16 text-white" animated={isActuallyPlaying} />
+        {/* Full-Bleed Atmospheric Player Focus */}
+        <div className="flex flex-col items-center justify-center text-center max-w-lg mx-auto space-y-5 pt-[26dvh] sm:pt-[28dvh] pb-2">
+          {!activeAlbum && (
+            <div className="inline-flex items-center justify-center w-14 h-14 rounded-full bg-black/28 border border-white/20 shadow-lg">
+              <WorldStemIcon className="w-7 h-7 text-white" animated={isActuallyPlaying} />
             </div>
           )}
 
           <div className="space-y-2">
-            <h2 className="font-display text-4xl sm:text-5xl font-semibold text-white tracking-tight">
+            <h2 className="font-display text-4xl sm:text-5xl font-semibold text-white tracking-tight drop-shadow-md">
               {activeAlbum ? audioState.title : activeWorld.label}
             </h2>
-            <p className="text-sm sm:text-base text-white/85 max-w-sm mx-auto">
+            <p className="text-sm sm:text-base text-white/90 max-w-sm mx-auto drop-shadow-sm">
               {audioState.subtitle}
               {freqText ? ` · ${freqText}` : ''}
             </p>
@@ -1690,37 +1913,6 @@ export const SoundStudio: React.FC = () => {
               </span>
             </div>
           </div>
-
-          <button
-            type="button"
-            aria-label={isActuallyPlaying ? 'Pause audio' : 'Start playback'}
-            onClick={() => {
-              audioEngine.unlockAudio();
-              if (audioState.isPlaying) {
-                toggleAudioPause();
-              } else {
-                startAudioMix({
-                  title: audioState.title,
-                  subtitle: audioState.subtitle,
-                  layers: audioState.layers,
-                  pureToneId: audioState.pureToneId,
-                  pureToneVolume: audioState.pureToneVolume,
-                  binauralId: audioState.binauralId,
-                  binauralVolume: audioState.binauralVolume,
-                  activeAlbumId: audioState.activeAlbumId,
-                  activeTrackIndex: audioState.activeTrackIndex,
-                  timerMinutes: audioState.timerMinutes,
-                });
-              }
-            }}
-            className="w-20 h-20 rounded-full bg-white text-[#16133B] shadow-2xl flex items-center justify-center hover:scale-105 active:scale-95 transition-transform cursor-pointer"
-          >
-            {isActuallyPlaying ? (
-              <ZenPauseIcon className="w-8 h-8" />
-            ) : (
-              <ZenPlayIcon filled className="w-8 h-8 ml-0.5" />
-            )}
-          </button>
         </div>
       </ImmersiveSessionShell>
     );

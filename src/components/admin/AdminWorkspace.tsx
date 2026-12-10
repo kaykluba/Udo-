@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useWellness } from '../../context/WellnessContext';
+import { useMobileThumbBar } from '../../context/MobileThumbBarContext';
 import { AdminContentItem, ExperienceLevel, UserRole } from '../../types/wellness';
 import {
   CalmButton,
@@ -99,6 +100,41 @@ export const AdminWorkspace: React.FC = () => {
     profile.role
   );
 
+  useMobileThumbBar(
+    view === 'admin-editor'
+      ? {
+          back: { label: 'Back', onClick: () => navigate('admin-content', { tab: 'profile' }) },
+        }
+      : view === 'admin-content'
+        ? {
+            back: {
+              label: 'Back',
+              onClick: () => navigate('admin-dashboard', { tab: 'profile' }),
+            },
+            primary: {
+              label: 'Create Content',
+              icon: <ZenPlusIcon className="w-4 h-4" />,
+              onClick: () => {
+                setEditingContentId(null);
+                navigate('admin-editor', { tab: 'profile' });
+              },
+            },
+          }
+        : view === 'admin-review' || view === 'admin-users' || view === 'admin-logs'
+          ? {
+              back: {
+                label: 'Overview',
+                onClick: () => navigate('admin-dashboard', { tab: 'profile' }),
+              },
+            }
+          : {
+              back: {
+                label: 'Sanctuary',
+                onClick: () => navigate('profile-home', { tab: 'profile' }),
+              },
+            }
+  );
+
   return (
     <div className="space-y-6">
       {/* Admin Top Header */}
@@ -161,7 +197,7 @@ export const AdminWorkspace: React.FC = () => {
               key={nav.id}
               type="button"
               onClick={() => navigate(nav.id, { tab: 'profile' })}
-              className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-medium cursor-pointer transition-colors whitespace-nowrap ${
+              className={`min-h-[44px] inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-medium cursor-pointer transition-colors whitespace-nowrap ${
                 active
                   ? 'bg-[var(--pc-surface)] text-[var(--pc-charcoal)] shadow-xs'
                   : 'text-[var(--pc-muted)] hover:text-[var(--pc-charcoal)]'
@@ -213,7 +249,7 @@ export const AdminWorkspace: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => navigate('admin-content', { tab: 'profile' })}
-                  className="text-xs font-medium text-[#1B3B2B] dark:text-[#D4AF37] hover:underline cursor-pointer"
+                  className="inline-flex items-center min-h-[44px] px-2 -mr-2 text-xs font-medium text-[#1B3B2B] dark:text-[#D4AF37] hover:underline cursor-pointer"
                 >
                   Manage All
                 </button>
@@ -228,7 +264,7 @@ export const AdminWorkspace: React.FC = () => {
                       </div>
                     </div>
                     <CalmButton
-                      className="min-h-[34px] py-1 px-3 text-xs"
+                      className="min-h-[44px] py-2 px-3.5 text-xs"
                       onClick={() => {
                         setEditingContentId(c.id);
                         navigate('admin-editor', { tab: 'profile', id: c.id });
@@ -249,7 +285,7 @@ export const AdminWorkspace: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => navigate('admin-logs', { tab: 'profile' })}
-                  className="text-xs font-medium text-[#1B3B2B] dark:text-[#D4AF37] hover:underline cursor-pointer"
+                  className="inline-flex items-center min-h-[44px] px-2 -mr-2 text-xs font-medium text-[#1B3B2B] dark:text-[#D4AF37] hover:underline cursor-pointer"
                 >
                   View Full Log
                 </button>
@@ -279,7 +315,7 @@ export const AdminWorkspace: React.FC = () => {
                   key={st}
                   type="button"
                   onClick={() => setStudioFilter(st)}
-                  className={`px-3 py-1.5 rounded-lg border text-xs font-medium cursor-pointer ${
+                  className={`min-h-[44px] px-3.5 py-2 rounded-xl border text-xs font-medium cursor-pointer ${
                     studioFilter === st
                       ? 'bg-[#1B3B2B] text-[#F6F4EE] border-[#1B3B2B] dark:bg-[#D4AF37] dark:text-[#0B1F17] dark:border-[#D4AF37]'
                       : 'border-[var(--pc-border)] text-[var(--pc-charcoal)]'
@@ -331,7 +367,7 @@ export const AdminWorkspace: React.FC = () => {
                       <td className="py-3 px-4 text-xs text-[var(--pc-muted)]">{c.reviewer}</td>
                       <td className="py-3 px-4 text-right">
                         <CalmButton
-                          className="min-h-[34px] py-1 px-3 text-xs"
+                          className="min-h-[44px] py-2 px-3.5 text-xs"
                           onClick={() => {
                             setEditingContentId(c.id);
                             navigate('admin-editor', { tab: 'profile', id: c.id });
@@ -358,7 +394,7 @@ export const AdminWorkspace: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate('admin-content', { tab: 'profile' })}
-              className="text-xs text-[var(--pc-muted)] hover:underline cursor-pointer"
+              className="inline-flex items-center min-h-[44px] px-2 -mr-2 text-xs text-[var(--pc-muted)] hover:underline cursor-pointer"
             >
               Cancel
             </button>
@@ -592,7 +628,7 @@ export const AdminWorkspace: React.FC = () => {
                           onChange={(e) =>
                             void updateAdminUser(u.id, { role: e.target.value as UserRole })
                           }
-                          className="min-h-[36px] px-2.5 rounded-lg bg-[var(--pc-surface)] border border-[var(--pc-border)] text-xs"
+                          className="min-h-[44px] px-3 rounded-xl bg-[var(--pc-surface)] border border-[var(--pc-border)] text-xs"
                         >
                           <option value="Member">Member</option>
                           <option value="Supporter">Supporter</option>
@@ -605,7 +641,7 @@ export const AdminWorkspace: React.FC = () => {
                       <td className="py-3 px-4 text-xs text-[var(--pc-charcoal)]">{u.status}</td>
                       <td className="py-3 px-4 text-right">
                         <CalmButton
-                          className="min-h-[34px] py-1 px-3 text-xs"
+                          className="min-h-[44px] py-2 px-3.5 text-xs"
                           onClick={() =>
                             void updateAdminUser(u.id, {
                               status: u.status === 'Active' ? 'Paused' : 'Active',

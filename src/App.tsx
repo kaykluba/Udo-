@@ -1,6 +1,7 @@
 import React, { useLayoutEffect } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { WellnessProvider, useWellness } from './context/WellnessContext';
+import { MobileThumbBarProvider } from './context/MobileThumbBarContext';
 import { resetViewportScroll } from './utils/mobileBridge';
 import { AppShell } from './components/layout/AppShell';
 import { OnboardingFlow } from './components/onboarding/OnboardingFlow';
@@ -112,7 +113,9 @@ const SanctuaryRouter: React.FC = () => {
 export default function App() {
   return (
     <WellnessProvider>
-      <SanctuaryRouter />
+      <MobileThumbBarProvider>
+        <SanctuaryRouter />
+      </MobileThumbBarProvider>
     </WellnessProvider>
   );
 }

@@ -156,7 +156,7 @@ export const SpatialRadar: React.FC<SpatialRadarProps> = ({
                 audioEngine.unlockAudio();
                 onSelectMode(m.id);
               }}
-              className={`min-h-[42px] px-2.5 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer text-center ${
+              className={`min-h-[44px] px-2.5 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer text-center ${
                 selected
                   ? 'bg-white text-[#14261D] shadow-sm'
                   : 'bg-white/12 text-white/90 hover:bg-white/22 border border-white/15'

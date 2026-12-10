@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { JOURNAL_NOTEBOOKS, MOOD_OPTIONS, UNLOCKABLE_FEATURES } from '../../data/seedCatalog';
 import { useWellness } from '../../context/WellnessContext';
+import { useMobileThumbBar } from '../../context/MobileThumbBarContext';
 import {
   JournalEntry,
   JournalMomentType,
@@ -450,58 +451,111 @@ export const PersonalJournal: React.FC = () => {
     }
   };
 
+  const isEditing = Boolean(editingEntryId);
+
+  const submitJournalEntry = () => {
+    if (!body.trim() && !voiceMemoId) {
+      showToast('Write a reflection or record a voice note before saving.', 'warning');
+      return;
+    }
+    const tags = tagsRaw
+      .split(',')
+      .map((t) => t.trim())
+      .filter(Boolean);
+
+    const meta =
+      notebook === 'sleep'
+        ? {
+            sleepHours: Number(sleepHoursRaw) > 0 ? Number(sleepHoursRaw) : undefined,
+            sleepQuality,
+          }
+        : notebook === 'craving'
+          ? { urgeIntensity }
+          : undefined;
+
+    const resolvedBody = body.trim() || 'Private voice memo recorded in sanctuary.';
+
+    const payload = {
+      notebook,
+      promptUsed: promptUsed.trim() || undefined,
+      mood,
+      momentType,
+      linkedGoalId: linkedGoalId || undefined,
+      voiceMemoId,
+      voiceMemoDurationSec: voiceMemoId ? voiceMemoDurationSec : undefined,
+      title: title.trim() || activeNotebookMeta.title,
+      body: resolvedBody,
+      tags,
+      meta,
+    };
+
+    if (isEditing && editingEntryId) {
+      updateJournalEntry(editingEntryId, payload);
+    } else {
+      addJournalEntry(payload);
+    }
+
+    const savedNb = notebook;
+    resetComposer();
+    setHomeNotebookFilter(savedNb);
+    navigate('journal-home', { tab: 'explore' });
+  };
+
+  useMobileThumbBar(
+    view === 'journal-new'
+      ? {
+          back: {
+            label: 'Back',
+            onClick: () => {
+              resetComposer();
+              navigate('journal-home', { tab: 'explore' });
+            },
+          },
+          secondary: isEditing
+            ? {
+                label: 'Cancel Edit',
+                onClick: () => {
+                  resetComposer();
+                  navigate('journal-history', { tab: 'explore' });
+                },
+              }
+            : undefined,
+          primary: {
+            label: isEditing ? 'Save Changes' : 'Save Privately',
+            icon: <ZenLockIcon className="w-4 h-4" />,
+            onClick: submitJournalEntry,
+          },
+        }
+      : view === 'journal-history'
+        ? {
+            back: { label: 'Back', onClick: () => navigate('journal-home', { tab: 'explore' }) },
+            primary: {
+              label: 'New Entry',
+              icon: <ZenPlusIcon className="w-4 h-4" />,
+              onClick: () => openNewWithNotebook('life-chapters'),
+            },
+          }
+        : {
+            secondary: {
+              label: `History (${journalEntries.length})`,
+              onClick: () => navigate('journal-history', { tab: 'explore' }),
+            },
+            primary: {
+              label: 'New Entry',
+              icon: <ZenPlusIcon className="w-4 h-4" />,
+              onClick: () =>
+                openNewWithNotebook(
+                  homeNotebookFilter === 'all' ? 'life-chapters' : homeNotebookFilter
+                ),
+            },
+          }
+  );
+
   // Screen 45 — New / Edit Journal Entry
   if (view === 'journal-new') {
-    const isEditing = Boolean(editingEntryId);
-
     const handleSave = (e: React.FormEvent) => {
       e.preventDefault();
-      if (!body.trim() && !voiceMemoId) {
-        showToast('Write a reflection or record a voice note before saving.', 'warning');
-        return;
-      }
-      const tags = tagsRaw
-        .split(',')
-        .map((t) => t.trim())
-        .filter(Boolean);
-
-      const meta =
-        notebook === 'sleep'
-          ? {
-              sleepHours: Number(sleepHoursRaw) > 0 ? Number(sleepHoursRaw) : undefined,
-              sleepQuality,
-            }
-          : notebook === 'craving'
-            ? { urgeIntensity }
-            : undefined;
-
-      const resolvedBody =
-        body.trim() || 'Private voice memo recorded in sanctuary.';
-
-      const payload = {
-        notebook,
-        promptUsed: promptUsed.trim() || undefined,
-        mood,
-        momentType,
-        linkedGoalId: linkedGoalId || undefined,
-        voiceMemoId,
-        voiceMemoDurationSec: voiceMemoId ? voiceMemoDurationSec : undefined,
-        title: title.trim() || activeNotebookMeta.title,
-        body: resolvedBody,
-        tags,
-        meta,
-      };
-
-      if (isEditing && editingEntryId) {
-        updateJournalEntry(editingEntryId, payload);
-      } else {
-        addJournalEntry(payload);
-      }
-
-      const savedNb = notebook;
-      resetComposer();
-      setHomeNotebookFilter(savedNb);
-      navigate('journal-home', { tab: 'explore' });
+      submitJournalEntry();
     };
 
     const speechSupported =
@@ -538,7 +592,7 @@ export const PersonalJournal: React.FC = () => {
                         setPromptUsed('');
                       }}
                       aria-pressed={selected}
-                      className={`min-h-[40px] px-3.5 py-2 rounded-xl border text-xs font-medium cursor-pointer transition-colors whitespace-nowrap ${
+                      className={`min-h-[44px] px-3.5 py-2 rounded-xl border text-xs font-medium cursor-pointer transition-colors whitespace-nowrap ${
                         selected
                           ? 'bg-[var(--pc-action)] text-[var(--pc-action-fg)] border-[var(--pc-action)]'
                           : 'border-[var(--pc-border)] text-[var(--pc-charcoal)] hover:bg-[var(--pc-hover)]'
@@ -567,7 +621,7 @@ export const PersonalJournal: React.FC = () => {
                         type="button"
                         onClick={() => setMomentType(opt.id)}
                         aria-pressed={active}
-                        className={`min-h-[34px] px-2.5 py-1 rounded-lg border text-xs font-medium cursor-pointer transition-colors ${
+                        className={`min-h-[44px] px-3 py-2 rounded-xl border text-xs font-medium cursor-pointer transition-colors ${
                           active
                             ? 'bg-[var(--pc-action)] text-[var(--pc-action-fg)] border-[var(--pc-action)]'
                             : 'bg-[var(--pc-surface)] border-[var(--pc-border)] text-[var(--pc-charcoal)]'
@@ -591,7 +645,7 @@ export const PersonalJournal: React.FC = () => {
                   id="journal-goal-link"
                   value={linkedGoalId}
                   onChange={(e) => setLinkedGoalId(e.target.value)}
-                  className="w-full min-h-[42px] px-3 rounded-xl bg-[var(--pc-surface)] border border-[var(--pc-border)] text-xs text-[var(--pc-charcoal)]"
+                  className="w-full min-h-[44px] px-3 rounded-xl bg-[var(--pc-surface)] border border-[var(--pc-border)] text-xs text-[var(--pc-charcoal)]"
                 >
                   <option value="">General life entry (unlinked)</option>
                   {personalGoals.map((g) => (
@@ -610,7 +664,7 @@ export const PersonalJournal: React.FC = () => {
                   type="button"
                   aria-expanded={showPrompts || Boolean(promptUsed)}
                   onClick={() => setShowPrompts((s) => !s)}
-                  className="text-xs font-medium text-[var(--pc-charcoal)] hover:text-[var(--pc-accent)] flex items-center gap-1.5 cursor-pointer"
+                  className="inline-flex items-center min-h-[44px] px-2 -ml-2 text-xs font-medium text-[var(--pc-charcoal)] hover:text-[var(--pc-accent)] gap-1.5 cursor-pointer"
                 >
                   <ZenDawnStarIcon className="w-4 h-4 text-[var(--pc-accent)]" />
                   <span>
@@ -623,7 +677,7 @@ export const PersonalJournal: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setPromptUsed('')}
-                    className="text-xs text-[var(--pc-muted)] hover:underline cursor-pointer"
+                    className="inline-flex items-center min-h-[44px] px-2 text-xs text-[var(--pc-muted)] hover:underline cursor-pointer"
                   >
                     Clear prompt
                   </button>
@@ -651,7 +705,7 @@ export const PersonalJournal: React.FC = () => {
                               setTitle(activeNotebookMeta.title);
                             }
                           }}
-                          className={`min-h-[36px] px-3 rounded-lg text-xs font-medium shrink-0 cursor-pointer transition-colors whitespace-nowrap ${
+                          className={`min-h-[44px] px-3.5 rounded-xl text-xs font-medium shrink-0 cursor-pointer transition-colors whitespace-nowrap ${
                             isActive
                               ? 'bg-[var(--pc-action)] text-[var(--pc-action-fg)]'
                               : 'border border-[var(--pc-border)] text-[var(--pc-charcoal)] hover:bg-[var(--pc-hover)]'
@@ -688,7 +742,7 @@ export const PersonalJournal: React.FC = () => {
                         key={q}
                         type="button"
                         onClick={() => setSleepQuality(q)}
-                        className={`min-h-[42px] flex-1 rounded-xl border text-xs font-medium cursor-pointer transition-colors ${
+                        className={`min-h-[44px] flex-1 rounded-xl border text-xs font-medium cursor-pointer transition-colors ${
                           sleepQuality === q
                             ? 'bg-[#1B3B2B] text-[#F6F4EE] border-[#1B3B2B] dark:bg-[#D4AF37] dark:text-[#0B1F17] dark:border-[#D4AF37]'
                             : 'border-[var(--pc-border)] text-[var(--pc-charcoal)]'
@@ -713,7 +767,7 @@ export const PersonalJournal: React.FC = () => {
                       key={lvl}
                       type="button"
                       onClick={() => setUrgeIntensity(lvl)}
-                      className={`min-h-[42px] flex-1 rounded-xl border text-xs font-medium cursor-pointer transition-colors ${
+                      className={`min-h-[44px] flex-1 rounded-xl border text-xs font-medium cursor-pointer transition-colors ${
                         urgeIntensity === lvl
                           ? 'bg-[#1B3B2B] text-[#F6F4EE] border-[#1B3B2B] dark:bg-[#D4AF37] dark:text-[#0B1F17] dark:border-[#D4AF37]'
                           : 'border-[var(--pc-border)] text-[var(--pc-charcoal)]'
@@ -742,7 +796,7 @@ export const PersonalJournal: React.FC = () => {
                     type="button"
                     onClick={() => setMood(m.id)}
                     aria-pressed={mood === m.id}
-                    className={`min-h-[38px] px-3 py-1.5 rounded-xl border text-xs font-medium cursor-pointer transition-colors ${
+                    className={`min-h-[44px] px-3.5 py-2 rounded-xl border text-xs font-medium cursor-pointer transition-colors ${
                       mood === m.id
                         ? 'bg-[var(--pc-action)] text-[var(--pc-action-fg)] border-[var(--pc-action)]'
                         : 'border-[var(--pc-border)] text-[var(--pc-charcoal)] hover:bg-[var(--pc-hover)]'
@@ -781,7 +835,7 @@ export const PersonalJournal: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleToggleRecording}
-                  className={`inline-flex items-center gap-2 min-h-[42px] px-4 rounded-xl text-xs font-semibold cursor-pointer transition-colors ${
+                  className={`inline-flex items-center gap-2 min-h-[44px] px-4 rounded-xl text-xs font-semibold cursor-pointer transition-colors ${
                     isRecording
                       ? 'bg-rose-600 text-white'
                       : 'bg-[var(--pc-action)] text-[var(--pc-action-fg)] hover:bg-[var(--pc-action-hover)]'
@@ -795,7 +849,7 @@ export const PersonalJournal: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleToggleLiveDictation}
-                    className={`inline-flex items-center gap-2 min-h-[42px] px-4 rounded-xl border text-xs font-semibold cursor-pointer transition-colors ${
+                    className={`inline-flex items-center gap-2 min-h-[44px] px-4 rounded-xl border text-xs font-semibold cursor-pointer transition-colors ${
                       isDictating
                         ? 'bg-[var(--pc-accent)] text-[#0B1F17] border-[var(--pc-accent)]'
                         : 'bg-[var(--pc-surface)] border-[var(--pc-border)] text-[var(--pc-charcoal)] hover:bg-[var(--pc-hover)]'
@@ -810,7 +864,7 @@ export const PersonalJournal: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => voiceJournalEngine.preloadOfflineModel()}
-                    className="inline-flex items-center gap-2 min-h-[42px] px-4 rounded-xl border border-[var(--pc-border)] bg-[var(--pc-surface)] hover:bg-[var(--pc-hover)] text-xs font-semibold text-[var(--pc-charcoal)] cursor-pointer transition-colors"
+                    className="inline-flex items-center gap-2 min-h-[44px] px-4 rounded-xl border border-[var(--pc-border)] bg-[var(--pc-surface)] hover:bg-[var(--pc-hover)] text-xs font-semibold text-[var(--pc-charcoal)] cursor-pointer transition-colors"
                   >
                     <ZenDownloadIcon className="w-4 h-4 text-[var(--pc-accent)]" />
                     Prepare Offline Whisper AI (~40 MB)
@@ -820,7 +874,7 @@ export const PersonalJournal: React.FC = () => {
                     type="button"
                     disabled={asrState.status === 'loading' || asrState.status === 'transcribing' || (!recordedBlob && !voiceMemoId)}
                     onClick={handleTranscribeOfflineWhisper}
-                    className="inline-flex items-center gap-2 min-h-[42px] px-4 rounded-xl border border-[var(--pc-border)] bg-[var(--pc-surface)] hover:bg-[var(--pc-hover)] disabled:opacity-50 text-xs font-semibold text-[var(--pc-charcoal)] cursor-pointer transition-colors"
+                    className="inline-flex items-center gap-2 min-h-[44px] px-4 rounded-xl border border-[var(--pc-border)] bg-[var(--pc-surface)] hover:bg-[var(--pc-hover)] disabled:opacity-50 text-xs font-semibold text-[var(--pc-charcoal)] cursor-pointer transition-colors"
                   >
                     <ZenDawnStarIcon className="w-4 h-4 text-[var(--pc-accent)]" />
                     {asrState.status === 'loading'
@@ -873,7 +927,7 @@ export const PersonalJournal: React.FC = () => {
                         setVoiceMemoDurationSec(0);
                         setRecordedBlob(null);
                       }}
-                      className="min-h-[38px] px-3 rounded-xl text-xs font-medium text-rose-600 hover:bg-rose-500/10 cursor-pointer shrink-0"
+                      className="min-h-[44px] px-3 rounded-xl text-xs font-medium text-rose-600 hover:bg-rose-500/10 cursor-pointer shrink-0"
                     >
                       Remove Audio
                     </button>
@@ -966,10 +1020,12 @@ export const PersonalJournal: React.FC = () => {
                   Export ({exportFeature?.remainingPoints || 0} pts left)
                 </CalmButton>
               )}
-              <PrimaryButton onClick={() => openNewWithNotebook('life-chapters')}>
-                <ZenPlusIcon className="w-5 h-5" />
-                New Entry
-              </PrimaryButton>
+              <div className="hidden lg:inline-flex">
+                <PrimaryButton onClick={() => openNewWithNotebook('life-chapters')}>
+                  <ZenPlusIcon className="w-5 h-5" />
+                  New Entry
+                </PrimaryButton>
+              </div>
             </div>
           }
         />
@@ -979,7 +1035,7 @@ export const PersonalJournal: React.FC = () => {
           <button
             type="button"
             onClick={() => setHistoryNotebookFilter('all')}
-            className={`min-h-[38px] px-3.5 rounded-xl border text-xs font-medium cursor-pointer transition-colors whitespace-nowrap ${
+            className={`min-h-[44px] px-3.5 rounded-xl border text-xs font-medium cursor-pointer transition-colors whitespace-nowrap ${
               historyNotebookFilter === 'all'
                 ? 'bg-[var(--pc-action)] text-[var(--pc-action-fg)] border-[var(--pc-action)]'
                 : 'border-[var(--pc-border)] text-[var(--pc-charcoal)] hover:bg-[var(--pc-hover)]'
@@ -992,7 +1048,7 @@ export const PersonalJournal: React.FC = () => {
               key={nb.id}
               type="button"
               onClick={() => setHistoryNotebookFilter(nb.id)}
-              className={`min-h-[38px] px-3.5 rounded-xl border text-xs font-medium cursor-pointer transition-colors whitespace-nowrap ${
+              className={`min-h-[44px] px-3.5 rounded-xl border text-xs font-medium cursor-pointer transition-colors whitespace-nowrap ${
                 historyNotebookFilter === nb.id
                   ? 'bg-[var(--pc-action)] text-[var(--pc-action-fg)] border-[var(--pc-action)]'
                   : 'border-[var(--pc-border)] text-[var(--pc-charcoal)] hover:bg-[var(--pc-hover)]'
@@ -1103,7 +1159,7 @@ export const PersonalJournal: React.FC = () => {
                         type="button"
                         aria-label={`Edit entry ${entry.title}`}
                         onClick={() => openEditEntry(entry)}
-                        className="min-h-[42px] min-w-[42px] flex items-center justify-center rounded-xl text-[var(--pc-muted)] hover:text-[var(--pc-charcoal)] cursor-pointer"
+                        className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[var(--pc-muted)] hover:text-[var(--pc-charcoal)] cursor-pointer"
                       >
                         <ZenEditIcon className="w-5 h-5" />
                       </button>
@@ -1114,7 +1170,7 @@ export const PersonalJournal: React.FC = () => {
                           if (entry.voiceMemoId) void deleteVoiceMemo(entry.voiceMemoId);
                           deleteJournalEntry(entry.id);
                         }}
-                        className="min-h-[42px] min-w-[42px] flex items-center justify-center rounded-xl text-[var(--pc-muted)] hover:text-rose-600 cursor-pointer"
+                        className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[var(--pc-muted)] hover:text-rose-600 cursor-pointer"
                       >
                         <ZenTrashIcon className="w-5 h-5" />
                       </button>
@@ -1152,19 +1208,23 @@ export const PersonalJournal: React.FC = () => {
                 Export (.md)
               </CalmButton>
             )}
-            <SecondaryButton onClick={() => navigate('journal-history', { tab: 'explore' })}>
-              Full History ({journalEntries.length})
-            </SecondaryButton>
-            <PrimaryButton
-              onClick={() =>
-                openNewWithNotebook(
-                  homeNotebookFilter === 'all' ? 'life-chapters' : homeNotebookFilter
-                )
-              }
-            >
-              <ZenPlusIcon className="w-5 h-5" />
-              Create Entry
-            </PrimaryButton>
+            <div className="hidden lg:inline-flex">
+              <SecondaryButton onClick={() => navigate('journal-history', { tab: 'explore' })}>
+                Full History ({journalEntries.length})
+              </SecondaryButton>
+            </div>
+            <div className="hidden lg:inline-flex">
+              <PrimaryButton
+                onClick={() =>
+                  openNewWithNotebook(
+                    homeNotebookFilter === 'all' ? 'life-chapters' : homeNotebookFilter
+                  )
+                }
+              >
+                <ZenPlusIcon className="w-5 h-5" />
+                Create Entry
+              </PrimaryButton>
+            </div>
           </div>
         }
       />
@@ -1174,7 +1234,7 @@ export const PersonalJournal: React.FC = () => {
         <button
           type="button"
           onClick={() => setHomeNotebookFilter('all')}
-          className={`min-h-[40px] px-3.5 rounded-xl border text-xs font-medium cursor-pointer transition-colors whitespace-nowrap ${
+          className={`min-h-[44px] px-3.5 rounded-xl border text-xs font-medium cursor-pointer transition-colors whitespace-nowrap ${
             homeNotebookFilter === 'all'
               ? 'bg-[var(--pc-action)] text-[var(--pc-action-fg)] border-[var(--pc-action)]'
               : 'border-[var(--pc-border)] text-[var(--pc-charcoal)] hover:bg-[var(--pc-hover)]'
@@ -1189,7 +1249,7 @@ export const PersonalJournal: React.FC = () => {
               key={nb.id}
               type="button"
               onClick={() => setHomeNotebookFilter(nb.id)}
-              className={`min-h-[40px] px-3.5 rounded-xl border text-xs font-medium cursor-pointer transition-colors whitespace-nowrap ${
+              className={`min-h-[44px] px-3.5 rounded-xl border text-xs font-medium cursor-pointer transition-colors whitespace-nowrap ${
                 homeNotebookFilter === nb.id
                   ? 'bg-[var(--pc-action)] text-[var(--pc-action-fg)] border-[var(--pc-action)]'
                   : 'border-[var(--pc-border)] text-[var(--pc-charcoal)] hover:bg-[var(--pc-hover)]'
@@ -1211,7 +1271,7 @@ export const PersonalJournal: React.FC = () => {
           <button
             type="button"
             onClick={() => setPromptIndex((prev) => prev + 1)}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--pc-muted)] hover:text-[var(--pc-charcoal)] cursor-pointer"
+            className="inline-flex items-center min-h-[44px] px-2 -mr-2 gap-1.5 text-xs font-medium text-[var(--pc-muted)] hover:text-[var(--pc-charcoal)] cursor-pointer"
           >
             <ZenRefreshIcon className="w-4 h-4" />
             Another prompt
@@ -1284,7 +1344,7 @@ export const PersonalJournal: React.FC = () => {
                       type="button"
                       aria-label={`Edit entry ${entry.title}`}
                       onClick={() => openEditEntry(entry)}
-                      className="min-h-[32px] min-w-[32px] flex items-center justify-center rounded-lg text-[var(--pc-muted)] hover:text-[var(--pc-charcoal)] cursor-pointer shrink-0"
+                      className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[var(--pc-muted)] hover:text-[var(--pc-charcoal)] cursor-pointer shrink-0"
                     >
                       <ZenEditIcon className="w-4 h-4" />
                     </button>

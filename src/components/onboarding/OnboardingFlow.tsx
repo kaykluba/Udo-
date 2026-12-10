@@ -120,16 +120,16 @@ export const OnboardingFlow: React.FC = () => {
   // Tap 1 — Welcome & Instant Start (No account or password friction)
   if (step === 1) {
     return (
-      <div className="min-h-[100dvh] bg-[var(--pc-ivory)] flex items-center justify-center p-4 sm:p-8">
+      <div className="min-h-[100dvh] bg-[var(--pc-ivory)] flex items-center justify-center p-4 sm:p-8 pb-44 lg:pb-8">
         <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-stretch">
-          <div className="lg:col-span-7 rounded-3xl overflow-hidden border border-[var(--pc-border)] bg-[var(--pc-surface)] min-h-[240px] sm:min-h-[320px] lg:min-h-[520px] relative">
+          <div className="lg:col-span-7 rounded-3xl overflow-hidden border border-[var(--pc-border)] bg-[var(--pc-surface)] min-h-[300px] sm:min-h-[380px] lg:min-h-[560px] relative">
             <ResilientImage
               src={SANCTUARY_IMAGES.welcome}
               alt="Peaceful stone courtyard sanctuary surrounded by foliage"
               className="w-full h-full object-cover"
               fallbackTitle="Udo Sanctuary"
             />
-            <div className="absolute inset-x-0 bottom-0 p-5 sm:p-7 pt-20 bg-gradient-to-t from-black/90 via-black/60 to-transparent text-white">
+            <div className="absolute inset-x-0 bottom-0 p-5 sm:p-8 pt-28 bg-gradient-to-t from-black/90 via-black/48 to-transparent text-white">
               <p className="text-xs font-semibold tracking-wide text-[#FDE68A] drop-shadow-sm">
                 100% Local &amp; Open-Source Pocket Sanctuary
               </p>
@@ -189,18 +189,20 @@ export const OnboardingFlow: React.FC = () => {
               </div>
             </div>
 
-            <div className="space-y-3 pt-2">
-              <PrimaryButton fullWidth onClick={() => setStep(2)}>
-                Personalize in 2 Taps
-                <ZenArrowRightIcon className="w-5 h-5" />
-              </PrimaryButton>
-              <div className="grid grid-cols-2 gap-3">
-                <SecondaryButton fullWidth onClick={() => void enterSanctuary(true)}>
-                  Quick Start
-                </SecondaryButton>
-                <CalmButton fullWidth onClick={() => fileInputRef.current?.click()}>
-                  Restore Backup
-                </CalmButton>
+            <div className="fixed inset-x-0 bottom-0 z-30 bg-[var(--pc-ivory)]/95 border-t border-[var(--pc-border)] px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[0_-10px_28px_rgba(12,24,18,0.08)] lg:static lg:bg-transparent lg:border-0 lg:p-0 lg:pt-2 lg:shadow-none">
+              <div className="max-w-xl mx-auto lg:max-w-none space-y-2.5 lg:space-y-3">
+                <PrimaryButton fullWidth onClick={() => setStep(2)}>
+                  Personalize in 2 Taps
+                  <ZenArrowRightIcon className="w-5 h-5" />
+                </PrimaryButton>
+                <div className="grid grid-cols-2 gap-3">
+                  <SecondaryButton fullWidth onClick={() => void enterSanctuary(true)}>
+                    Quick Start
+                  </SecondaryButton>
+                  <CalmButton fullWidth onClick={() => fileInputRef.current?.click()}>
+                    Restore Backup
+                  </CalmButton>
+                </div>
               </div>
               <input
                 ref={fileInputRef}
@@ -218,7 +220,7 @@ export const OnboardingFlow: React.FC = () => {
   }
 
   return (
-    <div className="min-h-[100dvh] bg-[var(--pc-ivory)] flex flex-col items-center justify-center p-4 sm:p-8">
+    <div className="min-h-[100dvh] bg-[var(--pc-ivory)] flex flex-col items-center justify-center p-4 sm:p-8 pb-28 lg:pb-8">
       <div className="w-full max-w-xl">
         {/* Compact 3-Step Mobile Progress Header */}
         <div className="flex items-center justify-between gap-4 mb-5">
@@ -343,10 +345,12 @@ export const OnboardingFlow: React.FC = () => {
                     </div>
                   </div>
 
-                  <PrimaryButton fullWidth onClick={() => setStep(3)}>
-                    Continue
-                    <ZenArrowRightIcon className="w-5 h-5" />
-                  </PrimaryButton>
+                  <div className="hidden lg:block">
+                    <PrimaryButton fullWidth onClick={() => setStep(3)}>
+                      Continue
+                      <ZenArrowRightIcon className="w-5 h-5" />
+                    </PrimaryButton>
+                  </div>
                 </div>
               )}
 
@@ -423,15 +427,58 @@ export const OnboardingFlow: React.FC = () => {
                     )}
                   </div>
 
-                  <PrimaryButton fullWidth onClick={() => void enterSanctuary(false)}>
-                    <ZenShieldCheckIcon className="w-5 h-5" />
-                    Enter Local Sanctuary
-                  </PrimaryButton>
+                  <div className="hidden lg:block">
+                    <PrimaryButton fullWidth onClick={() => void enterSanctuary(false)}>
+                      <ZenShieldCheckIcon className="w-5 h-5" />
+                      Enter Local Sanctuary
+                    </PrimaryButton>
+                  </div>
                 </div>
               )}
             </motion.div>
           </AnimatePresence>
         </SurfaceCard>
+      </div>
+
+      {/* Mobile bottom thumb bar for Steps 2 & 3 */}
+      <div
+        data-testid="onboarding-mobile-thumb-bar"
+        className="lg:hidden fixed inset-x-0 bottom-0 z-30 bg-[var(--pc-ivory)]/95 border-t border-[var(--pc-border)] px-4 pt-2.5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[0_-10px_28px_rgba(12,24,18,0.08)]"
+      >
+        <div className="max-w-xl mx-auto flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setStep((s) => (s === 3 ? 2 : 1))}
+            className="min-h-[48px] px-3.5 rounded-2xl border border-[var(--pc-border)] bg-[var(--pc-surface)] text-sm font-medium text-[var(--pc-charcoal)] inline-flex items-center gap-1 cursor-pointer shrink-0"
+          >
+            <ZenChevronLeftIcon className="w-4 h-4" />
+            <span>Back</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => void enterSanctuary(true)}
+            className="min-h-[48px] px-3 rounded-2xl text-xs font-medium text-[var(--pc-muted)] hover:text-[var(--pc-charcoal)] cursor-pointer shrink-0"
+          >
+            Skip
+          </button>
+          <PrimaryButton
+            fullWidth
+            onClick={() => (step === 2 ? setStep(3) : void enterSanctuary(false))}
+            className="flex-1"
+          >
+            {step === 2 ? (
+              <>
+                Continue
+                <ZenArrowRightIcon className="w-4 h-4" />
+              </>
+            ) : (
+              <>
+                <ZenShieldCheckIcon className="w-4 h-4" />
+                Enter Local Sanctuary
+              </>
+            )}
+          </PrimaryButton>
+        </div>
       </div>
     </div>
   );

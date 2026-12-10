@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useWellness } from '../../context/WellnessContext';
+import { useMobileThumbBar } from '../../context/MobileThumbBarContext';
 import { AffirmationMode } from '../../types/wellness';
 import { buildAffirmationSentence } from '../../utils/wellnessLogic';
 import {
@@ -118,6 +119,21 @@ export const AffirmationBuilder: React.FC = () => {
     setSelectedWords([]);
   };
 
+  useMobileThumbBar({
+    back: { label: 'Back', onClick: () => navigate('dashboard', { tab: 'home' }) },
+    secondary: {
+      label: 'Shuffle',
+      icon: <ZenRefreshIcon className="w-4 h-4" />,
+      onClick: () => setShuffleSeed((s) => s + 1),
+    },
+    primary: {
+      label: 'Save',
+      icon: <ZenCheckIcon className="w-4 h-4" />,
+      disabled: selectedWords.length === 0,
+      onClick: handleSave,
+    },
+  });
+
   return (
     <div className="space-y-8">
       <SectionHeading
@@ -125,14 +141,16 @@ export const AffirmationBuilder: React.FC = () => {
         subtitle="Drag or tap up to two words to shape a grounding sentence for today."
         onBack={() => navigate('dashboard', { tab: 'home' })}
         action={
-          <SecondaryButton
-            onClick={() => {
-              setShuffleSeed((s) => s + 1);
-            }}
-          >
-            <ZenRefreshIcon className="w-4 h-4" />
-            Shuffle words
-          </SecondaryButton>
+          <div className="hidden lg:block">
+            <SecondaryButton
+              onClick={() => {
+                setShuffleSeed((s) => s + 1);
+              }}
+            >
+              <ZenRefreshIcon className="w-4 h-4" />
+              Shuffle words
+            </SecondaryButton>
+          </div>
         }
       />
 
@@ -141,7 +159,7 @@ export const AffirmationBuilder: React.FC = () => {
         <button
           type="button"
           onClick={() => handleModeSwitch('today-am')}
-          className={`px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
+          className={`min-h-[44px] px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
             mode === 'today-am'
               ? 'bg-[var(--pc-action)] text-[var(--pc-action-fg)] shadow-xs'
               : 'text-[var(--pc-muted)] hover:text-[var(--pc-charcoal)]'
@@ -152,7 +170,7 @@ export const AffirmationBuilder: React.FC = () => {
         <button
           type="button"
           onClick={() => handleModeSwitch('leave-behind')}
-          className={`px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
+          className={`min-h-[44px] px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
             mode === 'leave-behind'
               ? 'bg-[var(--pc-action)] text-[var(--pc-action-fg)] shadow-xs'
               : 'text-[var(--pc-muted)] hover:text-[var(--pc-charcoal)]'
@@ -203,7 +221,7 @@ export const AffirmationBuilder: React.FC = () => {
                       key={word}
                       type="button"
                       onClick={() => toggleWord(word)}
-                      className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white text-[#14261D] font-semibold text-base shadow-md hover:scale-95 transition-transform cursor-pointer"
+                      className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white text-[#14261D] font-semibold text-base shadow-md hover:scale-95 transition-transform cursor-pointer"
                       aria-label={`Remove ${word}`}
                     >
                       <span>{word}</span>
@@ -216,7 +234,7 @@ export const AffirmationBuilder: React.FC = () => {
           </FluidCard>
 
           <SurfaceCard className="space-y-4">
-            <label className="flex items-center gap-3 text-sm text-[var(--pc-charcoal)] cursor-pointer select-none">
+            <label className="min-h-[44px] py-1 flex items-center gap-3 text-sm text-[var(--pc-charcoal)] cursor-pointer select-none">
               <input
                 type="checkbox"
                 checked={alsoJournal}
@@ -317,7 +335,7 @@ export const AffirmationBuilder: React.FC = () => {
                     type="button"
                     onClick={() => deleteAffirmation(aff.id)}
                     aria-label={`Remove affirmation: ${aff.sentence}`}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg hover:bg-[var(--pc-hover)] hover:text-[var(--pc-charcoal)] cursor-pointer"
+                    className="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-xl hover:bg-[var(--pc-hover)] hover:text-[var(--pc-charcoal)] cursor-pointer"
                   >
                     <ZenTrashIcon className="w-4 h-4" />
                     Remove

@@ -59,8 +59,8 @@ interface EditorialPosterCardProps {
 }
 
 /**
- * Full-bleed gradient-blended poster card inspired by the Zen screenshots:
- * photography dissolves seamlessly into vibrant saturated atmospheric scrims.
+ * Full-bleed gradient-blended poster card:
+ * photography breathes across the upper visual zone and dissolves smoothly into saturated contrast scrims.
  */
 export const EditorialPosterCard: React.FC<EditorialPosterCardProps> = ({
   image,
@@ -81,7 +81,7 @@ export const EditorialPosterCard: React.FC<EditorialPosterCardProps> = ({
   return (
     <article
       className={`group relative rounded-3xl overflow-hidden border border-[var(--pc-border)] shadow-md transition-transform duration-200 hover:-translate-y-0.5 ${
-        compact ? 'min-h-[250px]' : 'min-h-[290px] sm:min-h-[310px]'
+        compact ? 'min-h-[280px] sm:min-h-[300px]' : 'min-h-[320px] sm:min-h-[360px]'
       } flex flex-col justify-end`}
     >
       {/* Background photography */}
@@ -90,9 +90,13 @@ export const EditorialPosterCard: React.FC<EditorialPosterCardProps> = ({
         alt={imageAlt}
         className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
       />
-      {/* Seamless soft vibrant gradient wash (ensures >=4.5:1 legible crisp white contrast) */}
+      {/* Soft top transparency letting photography shine, melting smoothly into crisp contrast scrim */}
       <div
         className={`absolute inset-0 bg-gradient-to-t ${toneStyles.overlayGradient}`}
+        aria-hidden="true"
+      />
+      <div
+        className="absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-black/65 via-black/25 to-transparent"
         aria-hidden="true"
       />
 
@@ -113,7 +117,7 @@ export const EditorialPosterCard: React.FC<EditorialPosterCardProps> = ({
       )}
 
       {/* Editorial Content anchored smoothly at bottom */}
-      <div className="relative z-10 p-6 sm:p-7 space-y-3 text-white">
+      <div className="relative z-10 p-6 sm:p-8 pt-20 space-y-3 text-white">
         <div className="text-xs text-[#C7D2FE] font-semibold tracking-wide">{metadata}</div>
 
         <h3 className="font-display text-2xl sm:text-3xl font-semibold leading-tight text-white max-w-xl">
@@ -144,6 +148,107 @@ export const EditorialPosterCard: React.FC<EditorialPosterCardProps> = ({
   );
 };
 
+interface FullBleedStageBackdropProps {
+  image: string;
+  alt: string;
+  heightClass?: string;
+}
+
+/**
+ * Full-bleed edge-to-edge backdrop for full-screen immersive players.
+ * Dissolves smoothly downward via a CSS mask-image gradient directly into the WebGL liquid aurora
+ * with zero hard rectangular card edges and zero backdrop-filter overhead.
+ */
+export const FullBleedStageBackdrop: React.FC<FullBleedStageBackdropProps> = ({
+  image,
+  alt,
+  heightClass = 'h-[62dvh] sm:h-[68dvh]',
+}) => {
+  return (
+    <div
+      data-testid="fullbleed-stage-backdrop"
+      aria-hidden="true"
+      className={`pointer-events-none absolute inset-x-0 top-0 ${heightClass} z-[5] overflow-hidden select-none`}
+      style={{
+        maskImage:
+          'linear-gradient(to bottom, rgba(0,0,0,0.96) 0%, rgba(0,0,0,0.82) 45%, rgba(0,0,0,0.34) 76%, rgba(0,0,0,0) 100%)',
+        WebkitMaskImage:
+          'linear-gradient(to bottom, rgba(0,0,0,0.96) 0%, rgba(0,0,0,0.82) 45%, rgba(0,0,0,0.34) 76%, rgba(0,0,0,0) 100%)',
+      }}
+    >
+      <ResilientImage
+        src={image}
+        alt={alt}
+        className="w-full h-full object-cover object-center scale-[1.02]"
+      />
+      {/* Top safety darkening scrim keeping Go Back, title & timer >= 4.5:1 legible */}
+      <div className="absolute inset-0 bg-gradient-to-b from-black/48 via-black/15 to-black/55" />
+    </div>
+  );
+};
+
+interface GradientHeroBannerProps {
+  image: string;
+  imageAlt: string;
+  children: React.ReactNode;
+  variant?: 'surface' | 'sleep' | 'dark';
+  minHeightClass?: string;
+  className?: string;
+}
+
+/**
+ * Large seamless hero surface where photography spans the container and melts smoothly
+ * into the surface gradient horizontally on desktop and vertically on mobile (zero hard split seam).
+ */
+export const GradientHeroBanner: React.FC<GradientHeroBannerProps> = ({
+  image,
+  imageAlt,
+  children,
+  variant = 'surface',
+  minHeightClass = 'min-h-[320px] sm:min-h-[360px]',
+  className = '',
+}) => {
+  const isSleep = variant === 'sleep';
+  const isDark = variant === 'dark';
+
+  const borderClass = isSleep
+    ? 'border-[#D4AF37]/25 bg-[#0E251C]'
+    : isDark
+    ? 'border-white/15 bg-[#0B1F17]'
+    : 'border-[var(--pc-border)] bg-[var(--pc-surface)]';
+
+  const desktopScrim = isSleep
+    ? 'bg-gradient-to-t from-[#0E251C] from-20% via-[#0E251C]/88 via-55% to-[#0E251C]/10 md:bg-gradient-to-r md:from-[#0E251C] md:from-28% md:via-[#0E251C]/88 md:via-56% md:to-transparent'
+    : isDark
+    ? 'bg-gradient-to-t from-[#0B1F17] from-20% via-[#0B1F17]/82 via-55% to-black/15 md:bg-gradient-to-r md:from-[#0B1F17] md:from-28% md:via-[#0B1F17]/82 md:via-56% md:to-transparent'
+    : 'bg-gradient-to-t from-[var(--pc-surface)] from-20% via-[var(--pc-surface)]/92 via-55% to-transparent md:bg-gradient-to-r md:from-[var(--pc-surface)] md:from-28% md:via-[var(--pc-surface)]/90 md:via-56% md:to-transparent';
+
+  return (
+    <div
+      className={`relative rounded-3xl overflow-hidden border shadow-md flex flex-col justify-end md:justify-center ${borderClass} ${minHeightClass} ${className}`}
+    >
+      {/* Full-bleed photography spanning container so there is never an internal seam */}
+      <div className="absolute inset-0 overflow-hidden">
+        <ResilientImage
+          src={image}
+          alt={imageAlt}
+          className="w-full h-full object-cover object-center"
+        />
+      </div>
+
+      {/* Multi-stop gradient dissolving photography cleanly into surface typography zone */}
+      <div className={`absolute inset-0 pointer-events-none ${desktopScrim}`} aria-hidden="true" />
+      <div
+        className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/15 to-transparent pointer-events-none md:hidden"
+        aria-hidden="true"
+      />
+
+      {/* Content occupies spacious readable zone without clipping */}
+      <div className="relative z-10 w-full md:max-w-[66%] p-6 sm:p-8 pt-40 md:pt-8">{children}</div>
+    </div>
+  );
+};
+
 interface MoodAuraMedallionProps {
   mindfulDays: number;
   label?: string;
@@ -151,8 +256,7 @@ interface MoodAuraMedallionProps {
 }
 
 /**
- * Translucent multi-ring organic aura badge inspired by the "You" hub in Zen,
- * harmonized with the active elemental sanctuary palette.
+ * Translucent multi-ring organic aura badge harmonized with the active elemental sanctuary palette.
  */
 export const MoodAuraMedallion: React.FC<MoodAuraMedallionProps> = ({
   mindfulDays,
@@ -199,3 +303,4 @@ export const MoodAuraMedallion: React.FC<MoodAuraMedallionProps> = ({
     </div>
   );
 };
+

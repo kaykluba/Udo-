@@ -2,15 +2,16 @@ import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { SANCTUARY_IMAGES, YOGA_PROGRAMMES } from '../../data/seedCatalog';
 import { useWellness } from '../../context/WellnessContext';
+import { useMobileThumbBar } from '../../context/MobileThumbBarContext';
 import { YogaStyle } from '../../types/wellness';
 import { audioEngine } from '../../utils/audioEngine';
 import { useMediaSession } from '../../utils/mobileBridge';
 import { formatTimeMMSS } from '../../utils/wellnessLogic';
 import { ImmersiveSessionShell } from '../visuals/ImmersiveSessionShell';
+import { FullBleedStageBackdrop, GradientHeroBanner } from '../ui/EditorialPrimitives';
 import {
   CalmButton,
   PrimaryButton,
-  ResilientImage,
   SecondaryButton,
   SectionHeading,
   SurfaceCard,
@@ -172,9 +173,107 @@ export const YogaStudio: React.FC = () => {
     },
   });
 
+  const featuredYoga = YOGA_PROGRAMMES[0];
+  const filteredStyles = YOGA_PROGRAMMES.filter(
+    (y) => styleFilter === 'All' || y.style === styleFilter
+  );
+
+  const handleSaveYogaComplete = () => {
+    if (reflection.trim()) {
+      addJournalEntry({
+        mood: 'calm',
+        title: `${programme.title} Note`,
+        body: reflection.trim(),
+        tags: ['yoga'],
+      });
+    } else {
+      showToast('Yoga session logged.', 'success');
+    }
+    setReflection('');
+    navigate('dashboard', { tab: 'home' });
+  };
+
+  useMobileThumbBar(
+    view === 'yoga-home'
+      ? {
+          back: {
+            label: 'Back',
+            onClick: () => navigate('practice-hub', { tab: 'practice' }),
+          },
+          secondary: {
+            label: 'All 5 Styles',
+            onClick: () => navigate('yoga-styles', { tab: 'practice' }),
+          },
+          primary: {
+            label: 'Open Programme',
+            icon: <ZenYogaIcon className="w-4 h-4" />,
+            onClick: () => {
+              setSelectedYogaId(featuredYoga.id);
+              navigate('yoga-details', { tab: 'practice', id: featuredYoga.id });
+            },
+          },
+        }
+      : view === 'yoga-styles'
+      ? {
+          back: {
+            label: 'Back',
+            onClick: () => navigate('yoga-home', { tab: 'practice' }),
+          },
+          primary: filteredStyles[0]
+            ? {
+                label: `Open ${filteredStyles[0].style}`,
+                icon: <ZenPlayIcon filled className="w-4 h-4" />,
+                onClick: () => {
+                  setSelectedYogaId(filteredStyles[0].id);
+                  navigate('yoga-details', { tab: 'practice', id: filteredStyles[0].id });
+                },
+              }
+            : undefined,
+        }
+      : view === 'yoga-details'
+      ? {
+          back: {
+            label: 'Back',
+            onClick: () => navigate('yoga-styles', { tab: 'practice' }),
+          },
+          primary: {
+            label: 'Prepare Space',
+            icon: <ZenPlayIcon filled className="w-4 h-4" />,
+            onClick: () => navigate('yoga-prep', { tab: 'practice', id: programme.id }),
+          },
+        }
+      : view === 'yoga-prep'
+      ? {
+          back: {
+            label: 'Back',
+            onClick: () => navigate('yoga-details', { tab: 'practice', id: programme.id }),
+          },
+          primary: {
+            label: 'Begin Practice',
+            icon: <ZenPlayIcon filled className="w-4 h-4" />,
+            onClick: () => {
+              audioEngine.unlockAudio();
+              navigate('yoga-active', { tab: 'practice', id: programme.id });
+            },
+          },
+        }
+      : view === 'yoga-complete'
+      ? {
+          secondary: {
+            label: 'More Yoga',
+            onClick: () => navigate('yoga-home', { tab: 'practice' }),
+          },
+          primary: {
+            label: 'Return Home',
+            onClick: handleSaveYogaComplete,
+          },
+        }
+      : null
+  );
+
   // Screen 18 — Yoga Home
   if (view === 'yoga-home') {
-    const featured = YOGA_PROGRAMMES[0];
+    const featured = featuredYoga;
     return (
       <div className="space-y-6">
         <SectionHeading
@@ -182,53 +281,50 @@ export const YogaStudio: React.FC = () => {
           subtitle="Structured, instructor-reviewed sequences with illustrated posture art and gentle modifications."
           onBack={() => navigate('practice-hub', { tab: 'practice' })}
           action={
-            <SecondaryButton onClick={() => navigate('yoga-styles', { tab: 'practice' })}>
-              Browse All 5 Styles
-            </SecondaryButton>
+            <div className="hidden lg:block">
+              <SecondaryButton onClick={() => navigate('yoga-styles', { tab: 'practice' })}>
+                Browse All 5 Styles
+              </SecondaryButton>
+            </div>
           }
         />
 
-        <SurfaceCard padding="none" className="overflow-hidden">
-          <div className="grid grid-cols-1 md:grid-cols-12 items-stretch">
-            <div className="md:col-span-5 min-h-[220px]">
-              <ResilientImage
-                src={SANCTUARY_IMAGES.yoga}
-                alt="Sunlit minimalist wooden yoga room"
-                className="w-full h-full object-cover"
-              />
+        <GradientHeroBanner
+          image={SANCTUARY_IMAGES.yoga}
+          imageAlt="Sunlit minimalist wooden yoga room"
+          variant="surface"
+        >
+          <div className="space-y-4">
+            <div>
+              <div className="text-xs text-[var(--pc-muted)] flex items-center gap-1.5">
+                <ZenYogaIcon className="w-3.5 h-3.5 text-[#1B3B2B] dark:text-[#D4AF37]" />
+                <span>Featured Programme · {featured.style} · {featured.durationMinutes} min</span>
+              </div>
+              <h3 className="font-display text-2xl sm:text-[32px] font-semibold text-[var(--pc-charcoal)] mt-1 leading-tight">
+                {featured.title}
+              </h3>
+              <p className="text-sm text-[var(--pc-muted)] mt-2 leading-relaxed">
+                {featured.description}
+              </p>
+              <p className="text-xs text-[var(--pc-muted)] mt-2">
+                Led by {featured.instructor} · Reviewed by {featured.reviewedBy}
+              </p>
             </div>
-            <div className="md:col-span-7 p-6 flex flex-col justify-between gap-4">
-              <div>
-                <div className="text-xs text-[var(--pc-muted)] flex items-center gap-1.5">
-                  <ZenYogaIcon className="w-3.5 h-3.5 text-[#1B3B2B] dark:text-[#D4AF37]" />
-                  <span>Featured Programme · {featured.style} · {featured.durationMinutes} min</span>
-                </div>
-                <h3 className="font-display text-2xl font-medium text-[var(--pc-charcoal)] mt-1">
-                  {featured.title}
-                </h3>
-                <p className="text-sm text-[var(--pc-muted)] mt-2 leading-relaxed">
-                  {featured.description}
-                </p>
-                <p className="text-xs text-[var(--pc-muted)] mt-2">
-                  Led by {featured.instructor} · Reviewed by {featured.reviewedBy}
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-3">
-                <PrimaryButton
-                  onClick={() => {
-                    setSelectedYogaId(featured.id);
-                    navigate('yoga-details', { tab: 'practice', id: featured.id });
-                  }}
-                >
-                  Open Programme
-                </PrimaryButton>
-                <CalmButton onClick={() => navigate('yoga-styles', { tab: 'practice' })}>
-                  Explore Styles
-                </CalmButton>
-              </div>
+            <div className="flex flex-wrap gap-3">
+              <PrimaryButton
+                onClick={() => {
+                  setSelectedYogaId(featured.id);
+                  navigate('yoga-details', { tab: 'practice', id: featured.id });
+                }}
+              >
+                Open Programme
+              </PrimaryButton>
+              <CalmButton onClick={() => navigate('yoga-styles', { tab: 'practice' })}>
+                Explore Styles
+              </CalmButton>
             </div>
           </div>
-        </SurfaceCard>
+        </GradientHeroBanner>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {YOGA_PROGRAMMES.filter((y) => y.level === 'Beginner').map((y) => (
@@ -277,7 +373,7 @@ export const YogaStudio: React.FC = () => {
               key={st}
               type="button"
               onClick={() => setStyleFilter(st)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
+              className={`min-h-[44px] px-3.5 py-2 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
                 styleFilter === st
                   ? 'bg-[var(--pc-surface)] text-[var(--pc-charcoal)] shadow-xs'
                   : 'text-[var(--pc-muted)] hover:text-[var(--pc-charcoal)]'
@@ -401,7 +497,7 @@ export const YogaStudio: React.FC = () => {
                     key={p.id}
                     type="button"
                     onClick={() => setPreviewPoseIdx(idx)}
-                    className={`p-3 rounded-xl border text-left flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                    className={`min-h-[48px] p-3 rounded-xl border text-left flex items-center justify-between gap-2 cursor-pointer transition-colors ${
                       selected
                         ? 'border-[var(--pc-action)] bg-[var(--pc-active-card)]'
                         : 'border-[var(--pc-border)] hover:bg-[var(--pc-hover)]'
@@ -485,6 +581,13 @@ export const YogaStudio: React.FC = () => {
         energy={isPaused ? 0.15 : 0.42}
         paused={isPaused}
         reducedMotion={preferences.accessibility.reducedMotion}
+        stageBackdrop={
+          <FullBleedStageBackdrop
+            image={SANCTUARY_IMAGES.yoga}
+            alt={programme.title}
+            heightClass="h-[54dvh] sm:h-[60dvh]"
+          />
+        }
         onBack={() => {
           audioEngine.stopSpeech();
           navigate('yoga-details', { tab: 'practice', id: programme.id });
@@ -517,7 +620,7 @@ export const YogaStudio: React.FC = () => {
                 setPoseIdx(poseIdx - 1);
                 setPoseSecondsLeft(prevPose.durationSec);
               }}
-              className="inline-flex items-center gap-1 min-h-[44px] px-4 py-2 rounded-full bg-black/32 hover:bg-black/48 disabled:opacity-40 border border-white/20 text-xs font-semibold text-white cursor-pointer"
+              className="inline-flex items-center gap-1 min-h-[48px] px-4 py-2 rounded-full bg-black/32 hover:bg-black/48 disabled:opacity-40 border border-white/20 text-xs font-semibold text-white cursor-pointer"
             >
               <ZenChevronLeftIcon className="w-4 h-4" />
               Prev
@@ -526,7 +629,7 @@ export const YogaStudio: React.FC = () => {
             <button
               type="button"
               onClick={() => setIsPaused((p) => !p)}
-              className="inline-flex items-center gap-2 min-h-[46px] px-6 py-2.5 rounded-full bg-white text-[#16133B] text-sm font-semibold shadow-lg hover:scale-[1.02] active:scale-[0.98] transition-transform cursor-pointer"
+              className="inline-flex items-center gap-2 min-h-[48px] px-6 py-2.5 rounded-full bg-white text-[#16133B] text-sm font-semibold shadow-lg hover:scale-[1.02] active:scale-[0.98] transition-transform cursor-pointer"
             >
               {isPaused ? <ZenPlayIcon filled className="w-5 h-5" /> : <ZenPauseIcon className="w-5 h-5" />}
               {isPaused ? 'Resume' : 'Pause'}
@@ -545,7 +648,7 @@ export const YogaStudio: React.FC = () => {
                   navigate('yoga-complete', { tab: 'practice' });
                 }
               }}
-              className="inline-flex items-center gap-1 min-h-[44px] px-4 py-2 rounded-full bg-black/32 hover:bg-black/48 border border-white/20 text-xs font-semibold text-white cursor-pointer"
+              className="inline-flex items-center gap-1 min-h-[48px] px-4 py-2 rounded-full bg-black/32 hover:bg-black/48 border border-white/20 text-xs font-semibold text-white cursor-pointer"
             >
               <span>{poseIdx + 1 < programme.poses.length ? 'Next' : 'Finish'}</span>
               <ZenChevronRightIcon className="w-4 h-4" />
@@ -579,7 +682,7 @@ export const YogaStudio: React.FC = () => {
         footerNote="Move gently within comfort · Tap anywhere to toggle pose controls"
       >
         <div className="w-full max-w-lg mx-auto flex flex-col items-center text-center space-y-5">
-          <div className="w-full rounded-3xl bg-white/95 text-[#16133B] p-4 sm:p-5 shadow-2xl border border-white/40">
+          <div className="w-full rounded-3xl bg-[#FAF8F2]/92 text-[#16133B] p-5 sm:p-6 shadow-2xl border border-white/35">
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
                 key={`${currentPose.id}-${showModification ? 'mod' : 'std'}`}
@@ -635,23 +738,7 @@ export const YogaStudio: React.FC = () => {
             />
           </div>
           <div className="flex flex-col sm:flex-row gap-3 pt-2">
-            <PrimaryButton
-              fullWidth
-              onClick={() => {
-                if (reflection.trim()) {
-                  addJournalEntry({
-                    mood: 'calm',
-                    title: `${programme.title} Note`,
-                    body: reflection.trim(),
-                    tags: ['yoga'],
-                  });
-                } else {
-                  showToast('Yoga session logged.', 'success');
-                }
-                setReflection('');
-                navigate('dashboard', { tab: 'home' });
-              }}
-            >
+            <PrimaryButton fullWidth onClick={handleSaveYogaComplete}>
               Return Home
             </PrimaryButton>
             <SecondaryButton fullWidth onClick={() => navigate('yoga-home', { tab: 'practice' })}>

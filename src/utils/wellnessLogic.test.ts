@@ -18,6 +18,7 @@ import {
   cycleWorldIndex,
   deduplicateBySyncId,
   estimateSmokeFreeSavings,
+  evaluateAudioTimerStep,
   evaluateDailyMissions,
   evaluateFeatureUnlocks,
   evaluateMilestones,
@@ -822,6 +823,103 @@ test('roseGeometry unfurls outer petals before inner heart and sorts 3D petals b
     assert.match(pal.sepalColor, /^#[0-9A-Fa-f]{6}$/);
   }
 });
+
+test('evaluateAudioTimerStep coordinates gentle fade-outs, track advances, and clean session endings without dual-timer drift', () => {
+  // Paused or stopped -> idle
+  assert.equal(
+    evaluateAudioTimerStep({
+      isPlaying: true,
+      isPaused: true,
+      timerMinutes: 15,
+      remainingSeconds: 2,
+      fadeOut: true,
+      hasNextTrack: false,
+      alreadyFadingCurrentPhase: false,
+    }).action,
+    'idle'
+  );
+
+  // Mid-track -> tick
+  assert.equal(
+    evaluateAudioTimerStep({
+      isPlaying: true,
+      isPaused: false,
+      timerMinutes: 15,
+      remainingSeconds: 45,
+      fadeOut: true,
+      hasNextTrack: false,
+      alreadyFadingCurrentPhase: false,
+    }).action,
+    'tick'
+  );
+
+  // Entering 4s fade window on final track -> begin-fade-end once
+  const beginFinalFade = evaluateAudioTimerStep({
+    isPlaying: true,
+    isPaused: false,
+    timerMinutes: 15,
+    remainingSeconds: 4,
+    fadeOut: true,
+    hasNextTrack: false,
+    alreadyFadingCurrentPhase: false,
+  });
+  assert.equal(beginFinalFade.action, 'begin-fade-end');
+  assert.equal(beginFinalFade.fadeDurationSeconds, 4);
+
+  // Subsequent ticks inside fade window do not double-trigger fade
+  assert.equal(
+    evaluateAudioTimerStep({
+      isPlaying: true,
+      isPaused: false,
+      timerMinutes: 15,
+      remainingSeconds: 3,
+      fadeOut: true,
+      hasNextTrack: false,
+      alreadyFadingCurrentPhase: true,
+    }).action,
+    'tick'
+  );
+
+  // Multi-track album dips gently at 2s before advancing
+  const trackDip = evaluateAudioTimerStep({
+    isPlaying: true,
+    isPaused: false,
+    timerMinutes: 15,
+    remainingSeconds: 2,
+    fadeOut: true,
+    hasNextTrack: true,
+    alreadyFadingCurrentPhase: false,
+  });
+  assert.equal(trackDip.action, 'begin-fade-track');
+  assert.equal(trackDip.fadeDurationSeconds, 2);
+
+  // 0s with next track -> advance-track; 0s on final track -> finish-session
+  assert.equal(
+    evaluateAudioTimerStep({
+      isPlaying: true,
+      isPaused: false,
+      timerMinutes: 15,
+      remainingSeconds: 0,
+      fadeOut: true,
+      hasNextTrack: true,
+      alreadyFadingCurrentPhase: true,
+    }).action,
+    'advance-track'
+  );
+  assert.equal(
+    evaluateAudioTimerStep({
+      isPlaying: true,
+      isPaused: false,
+      timerMinutes: 15,
+      remainingSeconds: 0,
+      fadeOut: true,
+      hasNextTrack: false,
+      alreadyFadingCurrentPhase: true,
+    }).action,
+    'finish-session'
+  );
+});
+
 
 
 

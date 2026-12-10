@@ -2,12 +2,17 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { MEDITATION_SESSIONS, SANCTUARY_IMAGES } from '../../data/seedCatalog';
 import { useWellness } from '../../context/WellnessContext';
+import { useMobileThumbBar } from '../../context/MobileThumbBarContext';
 import { MeditationCategory } from '../../types/wellness';
 import { audioEngine } from '../../utils/audioEngine';
 import { useMediaSession } from '../../utils/mobileBridge';
 import { formatTimeMMSS } from '../../utils/wellnessLogic';
 import { ImmersiveSessionShell } from '../visuals/ImmersiveSessionShell';
-import { ATMOSPHERE_TONES, EditorialPosterCard } from '../ui/EditorialPrimitives';
+import {
+  ATMOSPHERE_TONES,
+  EditorialPosterCard,
+  FullBleedStageBackdrop,
+} from '../ui/EditorialPrimitives';
 import {
   CalmButton,
   PrimaryButton,
@@ -64,6 +69,10 @@ export const MeditationStudio: React.FC = () => {
   const [voiceNarration, setVoiceNarration] = useState<boolean>(preferences.audio.voiceGuidance);
   const [activePromptIdx, setActivePromptIdx] = useState<number>(0);
   const lastSpokenIdxRef = useRef<number>(-1);
+  const hasObservedPositiveSecondsRef = useRef<boolean>(false);
+  const completedThisRunRef = useRef<boolean>(false);
+  const volumeRef = useRef<number>(preferences.audio.defaultVolume);
+  volumeRef.current = preferences.audio.defaultVolume;
 
   const session =
     MEDITATION_SESSIONS.find((m) => m.id === selectedMeditationId) || MEDITATION_SESSIONS[0];
@@ -71,14 +80,20 @@ export const MeditationStudio: React.FC = () => {
 
   useEffect(() => {
     if (view !== 'meditation-details' && previewPlaying) {
-      audioEngine.stopAll();
+      audioEngine.fadeOutAndStop(0.2);
       setPreviewPlaying(false);
     }
   }, [view, previewPlaying]);
 
   useEffect(() => {
-    if (view !== 'meditation-active') return;
-    const total = session.durationMinutes * 60;
+    if (view !== 'meditation-active') {
+      hasObservedPositiveSecondsRef.current = false;
+      completedThisRunRef.current = false;
+      return;
+    }
+    const total = Math.max(1, session.durationMinutes * 60);
+    hasObservedPositiveSecondsRef.current = false;
+    completedThisRunRef.current = false;
     setSecondsLeft(total);
     setIsPaused(false);
     setActivePromptIdx(0);
@@ -97,16 +112,15 @@ export const MeditationStudio: React.FC = () => {
     audioEngine.playMix({
       primaryId: session.ambientSoundId,
       primaryVolume: 0.45,
-      masterVolume: preferences.audio.defaultVolume,
+      masterVolume: volumeRef.current,
     });
     return () => {
+      hasObservedPositiveSecondsRef.current = false;
       audioEngine.stopAll();
     };
   }, [
     view,
-    session,
-    voiceNarration,
-    preferences.audio.defaultVolume,
+    session.id,
     preferences.audio.neuralVoiceEnabled,
     preferences.audio.voiceId,
   ]);
@@ -121,7 +135,7 @@ export const MeditationStudio: React.FC = () => {
       lastSpokenIdxRef.current = activePromptIdx;
       const line = session.transcript[activePromptIdx];
       if (line) {
-        audioEngine.speakGuidance(line, preferences.audio.defaultVolume);
+        audioEngine.speakGuidance(line, volumeRef.current);
       }
     }
   }, [
@@ -130,7 +144,6 @@ export const MeditationStudio: React.FC = () => {
     voiceNarration,
     activePromptIdx,
     session.transcript,
-    preferences.audio.defaultVolume,
   ]);
 
   useEffect(() => {
@@ -142,16 +155,26 @@ export const MeditationStudio: React.FC = () => {
   }, [view, isPaused]);
 
   useEffect(() => {
-    if (view !== 'meditation-active') return;
-    const total = session.durationMinutes * 60;
+    if (view !== 'meditation-active' || completedThisRunRef.current) {
+      return;
+    }
+    if (secondsLeft > 0) {
+      hasObservedPositiveSecondsRef.current = true;
+    }
+    const total = Math.max(1, session.durationMinutes * 60);
     const elapsed = Math.max(0, total - secondsLeft);
-    const promptStep = Math.floor((elapsed / Math.max(1, total)) * session.transcript.length);
+    const promptStep = Math.floor((elapsed / total) * session.transcript.length);
     const clampedIdx = Math.min(session.transcript.length - 1, Math.max(0, promptStep));
     if (clampedIdx !== activePromptIdx) {
       setActivePromptIdx(clampedIdx);
     }
-    if (secondsLeft <= 0 && !isPaused) {
-      audioEngine.stopAll();
+    if (secondsLeft === 3 && !isPaused && hasObservedPositiveSecondsRef.current) {
+      audioEngine.beginMasterFadeOut(2.8);
+    }
+    if (secondsLeft <= 0 && !isPaused && hasObservedPositiveSecondsRef.current) {
+      completedThisRunRef.current = true;
+      hasObservedPositiveSecondsRef.current = false;
+      audioEngine.fadeOutAndStop(0.25);
       recordCompletedSession('Meditation', session.title, session.durationMinutes);
       showToast(`Completed ${session.title}.`, 'success');
       navigate('meditation-home', { tab: 'practice' });
@@ -182,6 +205,71 @@ export const MeditationStudio: React.FC = () => {
       navigate('meditation-details', { tab: 'practice', id: session.id });
     },
   });
+
+  const togglePreviewSoundscape = () => {
+    audioEngine.unlockAudio();
+    if (previewPlaying) {
+      audioEngine.stopAll();
+      setPreviewPlaying(false);
+    } else {
+      audioEngine.playMix({
+        primaryId: session.ambientSoundId,
+        primaryVolume: 0.45,
+        masterVolume: preferences.audio.defaultVolume,
+      });
+      setPreviewPlaying(true);
+    }
+  };
+
+  useMobileThumbBar(
+    view === 'meditation-home' || view === 'meditation-library'
+      ? {
+          back: {
+            label: 'Back',
+            onClick: () =>
+              navigate(
+                view === 'meditation-library' ? 'meditation-home' : 'practice-hub',
+                { tab: 'practice' }
+              ),
+          },
+          primary: {
+            label: 'Begin Featured',
+            icon: <ZenPlayIcon filled className="w-4 h-4" />,
+            onClick: () => {
+              const firstVisible =
+                MEDITATION_SESSIONS.find(
+                  (m) => categoryFilter === 'All' || m.category === categoryFilter
+                ) || session;
+              audioEngine.unlockAudio();
+              setSelectedMeditationId(firstVisible.id);
+              navigate('meditation-active', { tab: 'practice', id: firstVisible.id });
+            },
+          },
+        }
+      : view === 'meditation-details'
+      ? {
+          back: {
+            label: 'Back',
+            onClick: () => navigate('meditation-home', { tab: 'practice' }),
+          },
+          secondary: {
+            label: previewPlaying ? 'Stop Preview' : 'Preview Audio',
+            icon: <ZenBowlIcon className="w-4 h-4" />,
+            onClick: togglePreviewSoundscape,
+          },
+          primary: {
+            label: 'Begin Meditation',
+            icon: <ZenPlayIcon filled className="w-4 h-4" />,
+            onClick: () => {
+              audioEngine.unlockAudio();
+              audioEngine.stopAll();
+              setPreviewPlaying(false);
+              navigate('meditation-active', { tab: 'practice', id: session.id });
+            },
+          },
+        }
+      : null
+  );
 
   // Screen 24 & 25 — Meditation Hub / Topic Library (unified editorial topic tabs inspired by Zen Meditate screen)
   if (view === 'meditation-home' || view === 'meditation-library') {
@@ -221,7 +309,7 @@ export const MeditationStudio: React.FC = () => {
                   type="button"
                   aria-selected={active}
                   onClick={() => setCategoryFilter(cat)}
-                  className={`relative px-4 py-2.5 text-sm font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                  className={`relative min-h-[44px] px-4 py-2.5 text-sm font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                     active
                       ? 'text-[var(--pc-charcoal)]'
                       : 'text-[var(--pc-muted)] hover:text-[var(--pc-charcoal)]'
@@ -323,14 +411,14 @@ export const MeditationStudio: React.FC = () => {
         />
 
         <SurfaceCard padding="none" elevated className="overflow-hidden">
-          <div className="relative h-56 overflow-hidden">
+          <div className="relative h-72 sm:h-80 overflow-hidden">
             <ResilientImage
               src={SANCTUARY_IMAGES.meditation}
               alt={session.title}
               className="w-full h-full object-cover"
             />
             <div
-              className="absolute inset-0 bg-gradient-to-t from-[var(--pc-surface)] via-transparent to-transparent"
+              className="absolute inset-0 bg-gradient-to-t from-[var(--pc-surface)] via-[var(--pc-surface)]/45 to-transparent"
               aria-hidden="true"
             />
           </div>
@@ -351,22 +439,7 @@ export const MeditationStudio: React.FC = () => {
                 <ZenPlayIcon filled className="w-5 h-5" />
                 Begin Meditation
               </PrimaryButton>
-              <SecondaryButton
-                onClick={() => {
-                  audioEngine.unlockAudio();
-                  if (previewPlaying) {
-                    audioEngine.stopAll();
-                    setPreviewPlaying(false);
-                  } else {
-                    audioEngine.playMix({
-                      primaryId: session.ambientSoundId,
-                      primaryVolume: 0.45,
-                      masterVolume: preferences.audio.defaultVolume,
-                    });
-                    setPreviewPlaying(true);
-                  }
-                }}
-              >
+              <SecondaryButton onClick={togglePreviewSoundscape}>
                 <ZenBowlIcon className="w-5 h-5" />
                 {previewPlaying ? 'Stop Audio Preview' : 'Preview Soundscape'}
               </SecondaryButton>
@@ -390,6 +463,13 @@ export const MeditationStudio: React.FC = () => {
         energy={isPaused ? 0.15 : 0.4}
         paused={isPaused}
         reducedMotion={preferences.accessibility.reducedMotion}
+        stageBackdrop={
+          <FullBleedStageBackdrop
+            image={SANCTUARY_IMAGES.meditation}
+            alt={session.title}
+            heightClass="h-[58dvh] sm:h-[64dvh]"
+          />
+        }
         onBack={() => {
           audioEngine.stopAll();
           navigate('meditation-details', { tab: 'practice', id: session.id });
@@ -429,7 +509,7 @@ export const MeditationStudio: React.FC = () => {
                 }
                 setIsPaused((p) => !p);
               }}
-              className="inline-flex items-center gap-2 min-h-[46px] px-6 py-2.5 rounded-full bg-white text-[#16133B] font-semibold text-sm shadow-lg hover:scale-[1.02] active:scale-[0.98] transition-transform cursor-pointer"
+              className="inline-flex items-center gap-2 min-h-[48px] px-6 py-2.5 rounded-full bg-white text-[#16133B] font-semibold text-sm shadow-lg hover:scale-[1.02] active:scale-[0.98] transition-transform cursor-pointer"
             >
               {isPaused ? (
                 <ZenPlayIcon filled className="w-5 h-5" />
@@ -448,7 +528,7 @@ export const MeditationStudio: React.FC = () => {
                 showToast(`Saved ${mins} min of meditation.`, 'success');
                 navigate('meditation-home', { tab: 'practice' });
               }}
-              className="inline-flex items-center gap-2 min-h-[46px] px-4 py-2.5 rounded-full bg-black/32 hover:bg-black/48 border border-white/20 text-white text-xs sm:text-sm font-semibold cursor-pointer"
+              className="inline-flex items-center gap-2 min-h-[48px] px-4 py-2.5 rounded-full bg-black/32 hover:bg-black/48 border border-white/20 text-white text-xs sm:text-sm font-semibold cursor-pointer"
             >
               <ZenStopIcon className="w-4 h-4" />
               End Session
@@ -499,20 +579,18 @@ export const MeditationStudio: React.FC = () => {
         }
         footerNote="Controls fade gently so your awareness rests in the session"
       >
-        <div className="flex flex-col items-center justify-center text-center max-w-xl mx-auto space-y-8">
-          {/* Calm ambient halo centerpiece */}
-          <div className="relative w-32 h-32 sm:w-40 sm:h-40 rounded-full border border-white/30 bg-white/10 flex items-center justify-center shadow-2xl">
-            <div
-              aria-hidden="true"
-              className={`absolute inset-3 rounded-full border border-white/40 ${
-                !isPaused && !preferences.accessibility.reducedMotion ? 'udo-liquid-float' : ''
-              }`}
-            />
-            <ZenBowlIcon className="w-12 h-12 text-white" animated={!isPaused} />
+        <div className="flex flex-col items-center justify-center text-center max-w-xl mx-auto space-y-6 pt-[18dvh] sm:pt-[20dvh] pb-2">
+          {/* Luminous subtle sound emblem without rigid box */}
+          <div
+            className={`relative w-16 h-16 rounded-full bg-black/28 border border-white/25 flex items-center justify-center shadow-lg ${
+              !isPaused && !preferences.accessibility.reducedMotion ? 'udo-liquid-float' : ''
+            }`}
+          >
+            <ZenBowlIcon className="w-8 h-8 text-white" animated={!isPaused} />
           </div>
 
           <div className="space-y-4">
-            <h2 className="font-display text-3xl sm:text-4xl font-semibold text-white">
+            <h2 className="font-display text-3xl sm:text-4xl font-semibold text-white drop-shadow-md">
               {session.title}
             </h2>
 

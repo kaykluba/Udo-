@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
+import { useMobileThumbBarState } from '../../context/MobileThumbBarContext';
 import { ToastMessage } from '../../types/wellness';
 import {
   ZenAlertIcon,
@@ -37,7 +38,7 @@ export const SecondaryButton: React.FC<
 > = ({ children, fullWidth, className = '', ...props }) => (
   <button
     type={props.type || 'button'}
-    className={`inline-flex items-center justify-center gap-2 min-h-[46px] px-4.5 py-2.5 rounded-xl font-semibold text-sm transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer
+    className={`inline-flex items-center justify-center gap-2 min-h-[48px] px-4.5 py-2.5 rounded-xl font-semibold text-sm transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer
       bg-[var(--pc-mist)] text-[var(--pc-charcoal)] border-[1.5px] border-[var(--pc-accent)]/35 hover:bg-[var(--pc-hover)] hover:border-[var(--pc-accent)]/60 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98]
       disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:translate-y-0
       focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--pc-accent)]
@@ -53,7 +54,7 @@ export const CalmButton: React.FC<
 > = ({ children, fullWidth, className = '', ...props }) => (
   <button
     type={props.type || 'button'}
-    className={`inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl font-medium text-sm transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer
+    className={`inline-flex items-center justify-center gap-2 min-h-[46px] px-4 py-2 rounded-xl font-medium text-sm transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer
       border border-[var(--pc-border)] bg-[var(--pc-surface)] text-[var(--pc-muted)]
       hover:text-[var(--pc-charcoal)] hover:bg-[var(--pc-hover)] hover:border-[var(--pc-accent)]/45 active:scale-[0.98]
       disabled:opacity-45 disabled:cursor-not-allowed
@@ -215,21 +216,22 @@ export const ToggleSwitch: React.FC<{
   onChange: (next: boolean) => void;
   disabled?: boolean;
 }> = ({ label, description, checked, onChange, disabled }) => (
-  <div className="flex items-center justify-between gap-4 py-2.5">
+  <button
+    type="button"
+    role="switch"
+    aria-checked={checked}
+    aria-label={label}
+    disabled={disabled}
+    onClick={() => onChange(!checked)}
+    className="w-full min-h-[52px] flex items-center justify-between gap-4 py-2.5 text-left cursor-pointer rounded-xl px-1 -mx-1 hover:bg-[var(--pc-hover)]/45 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--pc-accent)] disabled:opacity-45 disabled:cursor-not-allowed"
+  >
     <div className="min-w-0">
       <div className="text-sm font-medium text-[var(--pc-charcoal)]">{label}</div>
       {description && <div className="text-xs text-[var(--pc-muted)] mt-0.5">{description}</div>}
     </div>
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      disabled={disabled}
-      onClick={() => onChange(!checked)}
-      className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full px-1 transition-colors duration-200
-        focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--pc-accent)]
-        disabled:opacity-45 disabled:cursor-not-allowed
+    <span
+      aria-hidden="true"
+      className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full px-1 transition-colors duration-200
         ${checked ? 'bg-[var(--pc-action)]' : 'bg-[var(--pc-mist)]'}`}
     >
       <motion.span
@@ -239,8 +241,8 @@ export const ToggleSwitch: React.FC<{
           checked ? 'ml-auto bg-[var(--pc-action-fg)]' : 'mr-auto bg-[var(--pc-surface)]'
         }`}
       />
-    </button>
-  </div>
+    </span>
+  </button>
 );
 
 export const SliderControl: React.FC<{
@@ -365,7 +367,7 @@ export const ErrorBanner: React.FC<{ message: string; onRetry?: () => void }> = 
       <span>{message}</span>
     </div>
     {onRetry && (
-      <CalmButton onClick={onRetry} className="min-h-[36px] py-1 px-3 text-xs">
+      <CalmButton onClick={onRetry} className="min-h-[44px] py-1.5 px-3.5 text-xs">
         Try again
       </CalmButton>
     )}
@@ -380,28 +382,34 @@ export const LoadingSkeleton: React.FC<{ rows?: number }> = ({ rows = 3 }) => (
   </div>
 );
 
-export const ToastViewport: React.FC<{ toasts: ToastMessage[] }> = ({ toasts }) => (
-  <div
-    className="fixed bottom-20 lg:bottom-6 right-4 left-4 sm:left-auto z-50 flex flex-col gap-2 max-w-sm pointer-events-none"
-    aria-live="polite"
-  >
-    <AnimatePresence initial={false}>
-      {toasts.map((t) => (
-        <motion.div
-          key={t.id}
-          initial={{ opacity: 0, y: -10, scale: 0.96 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: -8, scale: 0.96 }}
-          transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-          className="pointer-events-auto flex items-center gap-2.5 rounded-xl bg-[var(--pc-surface)] text-[var(--pc-charcoal)] border border-[var(--pc-accent)]/40 px-4 py-3 text-sm shadow-xl"
-        >
-          <ZenCheckIcon className="w-5 h-5 text-[var(--pc-accent)] shrink-0" />
-          <span>{t.text}</span>
-        </motion.div>
-      ))}
-    </AnimatePresence>
-  </div>
-);
+export const ToastViewport: React.FC<{ toasts: ToastMessage[] }> = ({ toasts }) => {
+  const thumbBar = useMobileThumbBarState();
+  const hasThumbBar = Boolean(thumbBar?.snapshot);
+  return (
+    <div
+      className={`fixed ${
+        hasThumbBar ? 'bottom-36' : 'bottom-20'
+      } lg:bottom-6 right-4 left-4 sm:left-auto z-50 flex flex-col gap-2 max-w-sm pointer-events-none`}
+      aria-live="polite"
+    >
+      <AnimatePresence initial={false}>
+        {toasts.map((t) => (
+          <motion.div
+            key={t.id}
+            initial={{ opacity: 0, y: -10, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -8, scale: 0.96 }}
+            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+            className="pointer-events-auto flex items-center gap-2.5 rounded-xl bg-[var(--pc-surface)] text-[var(--pc-charcoal)] border border-[var(--pc-accent)]/40 px-4 py-3 text-sm shadow-xl"
+          >
+            <ZenCheckIcon className="w-5 h-5 text-[var(--pc-accent)] shrink-0" />
+            <span>{t.text}</span>
+          </motion.div>
+        ))}
+      </AnimatePresence>
+    </div>
+  );
+};
 
 export const CharacterSlotCard: React.FC<{
   contextLabel?: string;

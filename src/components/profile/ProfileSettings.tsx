@@ -8,6 +8,7 @@ import {
   YOGA_PROGRAMMES,
 } from '../../data/seedCatalog';
 import { useWellness } from '../../context/WellnessContext';
+import { useMobileThumbBar } from '../../context/MobileThumbBarContext';
 import {
   CurrencyCode,
   ElementTheme,
@@ -152,6 +153,27 @@ export const ProfileSettings: React.FC = () => {
 
   const zodiacFromDob = profile.birthDate ? calculateZodiacAndElement(profile.birthDate) : null;
 
+  useMobileThumbBar(
+    view === 'profile-preferences'
+      ? {
+          back: { label: 'Back', onClick: () => navigate('profile-home', { tab: 'profile' }) },
+          primary: {
+            label: 'Save Preferences',
+            icon: <ZenCheckIcon className="w-4 h-4" />,
+            onClick: () => showToast('Preferences saved.', 'success'),
+          },
+        }
+      : view === 'profile-audio' ||
+          view === 'profile-notifications' ||
+          view === 'profile-accessibility' ||
+          view === 'profile-privacy' ||
+          view === 'profile-support'
+        ? {
+            back: { label: 'Back', onClick: () => navigate('profile-home', { tab: 'profile' }) },
+          }
+        : null
+  );
+
   // Screen 51 — Personal Preferences
   if (view === 'profile-preferences') {
     return (
@@ -200,7 +222,7 @@ export const ProfileSettings: React.FC = () => {
                   }));
                   showToast(`Matched ${zodiacFromDob.elementName} sanctuary palette.`, 'success');
                 }}
-                className="font-medium text-[var(--pc-accent)] hover:underline cursor-pointer"
+                className="inline-flex items-center min-h-[44px] px-2 -mr-2 font-medium text-[var(--pc-accent)] hover:underline cursor-pointer"
               >
                 Match element to birth sign
               </button>
@@ -1277,7 +1299,7 @@ export const ProfileSettings: React.FC = () => {
                 type="button"
                 aria-selected={active}
                 onClick={() => setShelfTab(tab.id)}
-                className={`min-h-[40px] px-3 py-1.5 rounded-xl text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                className={`min-h-[44px] px-3 py-2 rounded-xl text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap ${
                   active
                     ? 'bg-[var(--pc-action)] text-[var(--pc-action-fg)] shadow-xs'
                     : 'text-[var(--pc-muted)] hover:text-[var(--pc-charcoal)]'
@@ -1355,7 +1377,7 @@ export const ProfileSettings: React.FC = () => {
                     type="button"
                     aria-label={`Remove ${item.title} from favorites`}
                     onClick={() => toggleFavorite(item.id, item.title)}
-                    className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg text-[var(--pc-accent)] hover:bg-[var(--pc-hover)] cursor-pointer"
+                    className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[var(--pc-accent)] hover:bg-[var(--pc-hover)] cursor-pointer"
                   >
                     <ZenHeartIcon filled className="w-5 h-5" />
                   </button>

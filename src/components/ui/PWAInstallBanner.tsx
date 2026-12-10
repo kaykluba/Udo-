@@ -48,7 +48,7 @@ export const PWAInstallButton: React.FC<{ className?: string }> = ({ className =
                 type="button"
                 aria-label="Close install instructions"
                 onClick={() => setShowInstructions(false)}
-                className="min-h-[40px] min-w-[40px] rounded-full bg-[var(--pc-mist)] flex items-center justify-center cursor-pointer"
+                className="min-h-[44px] min-w-[44px] rounded-full bg-[var(--pc-mist)] flex items-center justify-center cursor-pointer"
               >
                 <ZenCloseIcon className="w-4 h-4" />
               </button>

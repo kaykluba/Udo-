@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { GUIDED_VIDEO_LESSONS, MOOD_OPTIONS, UNLOCKABLE_FEATURES } from '../../data/seedCatalog';
 import { useWellness } from '../../context/WellnessContext';
+import { useMobileThumbBar } from '../../context/MobileThumbBarContext';
 import { GoalCategory } from '../../types/wellness';
 import {
   computeGoalProgress,
@@ -97,6 +98,97 @@ export const PersonalGoalsHub: React.FC = () => {
     stage.mindfulPoints
   );
 
+  const selectedGoal = personalGoals.find((g) => g.id === selectedGoalId) || personalGoals[0];
+  const selectedGoalStats = selectedGoal ? computeGoalProgress(selectedGoal) : null;
+
+  const submitNewGoal = () => {
+    if (!title.trim()) {
+      showToast('Give your goal a clear title first.', 'warning');
+      return;
+    }
+    const cleanedSteps = draftSteps
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .map((s, idx) => ({
+        id: `step-${Date.now()}-${idx}`,
+        title: s,
+        completed: false,
+      }));
+
+    const finalSteps =
+      cleanedSteps.length > 0
+        ? cleanedSteps
+        : [{ id: `step-${Date.now()}-0`, title: 'Begin Day 1 action', completed: false }];
+
+    const created = addPersonalGoal({
+      title: title.trim(),
+      category,
+      why: why.trim() || 'Living intentionally one calm step at a time.',
+      targetDate: targetDate.trim() || undefined,
+      steps: finalSteps,
+    });
+
+    setTitle('');
+    setWhy('');
+    setTargetDate('');
+    setDraftSteps([
+      'Take one small calm step tomorrow morning',
+      'Log my first reflection in Life & Goals journal',
+    ]);
+    setSelectedGoalId(created.id);
+    navigate('goals-detail', { tab: 'progress', id: created.id });
+  };
+
+  const openGoalReflection = (goalId: string) => {
+    setJournalDraft((prev) => ({
+      ...prev,
+      notebook: 'life-chapters',
+      linkedGoalId: goalId,
+      editingEntryId: null,
+      promptUsed: 'What concrete step toward your current goal felt meaningful today?',
+    }));
+    navigate('journal-new', { tab: 'explore' });
+  };
+
+  useMobileThumbBar(
+    view === 'goals-create'
+      ? {
+          back: { label: 'Back', onClick: () => navigate('goals-home', { tab: 'progress' }) },
+          primary: {
+            label: 'Save Goal',
+            icon: <ZenCheckIcon className="w-4 h-4" />,
+            onClick: submitNewGoal,
+          },
+        }
+      : view === 'goals-detail'
+        ? {
+            back: { label: 'Back', onClick: () => navigate('goals-home', { tab: 'progress' }) },
+            secondary: selectedGoal
+              ? {
+                  label: 'Reflection',
+                  icon: <ZenJournalIcon className="w-4 h-4" />,
+                  onClick: () => openGoalReflection(selectedGoal.id),
+                }
+              : undefined,
+            primary:
+              selectedGoal && !selectedGoalStats?.isAccomplished
+                ? {
+                    label: 'Accomplish',
+                    icon: <ZenCheckIcon className="w-4 h-4" />,
+                    onClick: () => markGoalAccomplished(selectedGoal.id),
+                  }
+                : undefined,
+          }
+        : {
+            back: { label: 'Back', onClick: () => navigate('progress-dashboard', { tab: 'progress' }) },
+            primary: {
+              label: 'Create Goal',
+              icon: <ZenPlusIcon className="w-4 h-4" />,
+              onClick: () => navigate('goals-create', { tab: 'progress' }),
+            },
+          }
+  );
+
   // Create Goal View
   if (view === 'goals-create') {
     const handleAddDraftStep = () => {
@@ -108,41 +200,7 @@ export const PersonalGoalsHub: React.FC = () => {
 
     const handleSubmitGoal = (e: React.FormEvent) => {
       e.preventDefault();
-      if (!title.trim()) {
-        showToast('Give your goal a clear title first.', 'warning');
-        return;
-      }
-      const cleanedSteps = draftSteps
-        .map((s) => s.trim())
-        .filter(Boolean)
-        .map((s, idx) => ({
-          id: `step-${Date.now()}-${idx}`,
-          title: s,
-          completed: false,
-        }));
-
-      const finalSteps =
-        cleanedSteps.length > 0
-          ? cleanedSteps
-          : [{ id: `step-${Date.now()}-0`, title: 'Begin Day 1 action', completed: false }];
-
-      const created = addPersonalGoal({
-        title: title.trim(),
-        category,
-        why: why.trim() || 'Living intentionally one calm step at a time.',
-        targetDate: targetDate.trim() || undefined,
-        steps: finalSteps,
-      });
-
-      setTitle('');
-      setWhy('');
-      setTargetDate('');
-      setDraftSteps([
-        'Take one small calm step tomorrow morning',
-        'Log my first reflection in Life & Goals journal',
-      ]);
-      setSelectedGoalId(created.id);
-      navigate('goals-detail', { tab: 'progress', id: created.id });
+      submitNewGoal();
     };
 
     return (
@@ -174,7 +232,7 @@ export const PersonalGoalsHub: React.FC = () => {
                       type="button"
                       onClick={() => setCategory(cat)}
                       aria-pressed={selected}
-                      className={`min-h-[40px] px-3.5 py-2 rounded-xl border text-xs font-medium cursor-pointer transition-colors whitespace-nowrap ${
+                      className={`min-h-[44px] px-3.5 py-2 rounded-xl border text-xs font-medium cursor-pointer transition-colors whitespace-nowrap ${
                         selected
                           ? 'bg-[var(--pc-action)] text-[var(--pc-action-fg)] border-[var(--pc-action)]'
                           : 'border-[var(--pc-border)] text-[var(--pc-charcoal)] hover:bg-[var(--pc-hover)]'
@@ -242,7 +300,7 @@ export const PersonalGoalsHub: React.FC = () => {
                     key={idea}
                     type="button"
                     onClick={() => setDraftSteps((prev) => [...prev, idea])}
-                    className="text-xs px-3 py-1.5 rounded-lg bg-[var(--pc-mist)]/75 hover:bg-[var(--pc-hover)] text-[var(--pc-charcoal)] border border-[var(--pc-border)] cursor-pointer transition-colors"
+                    className="min-h-[44px] text-xs px-3 py-2 rounded-xl bg-[var(--pc-mist)]/75 hover:bg-[var(--pc-hover)] text-[var(--pc-charcoal)] border border-[var(--pc-border)] cursor-pointer transition-colors text-left"
                   >
                     + {idea}
                   </button>
@@ -260,7 +318,7 @@ export const PersonalGoalsHub: React.FC = () => {
                       type="button"
                       aria-label={`Remove step ${s}`}
                       onClick={() => setDraftSteps((prev) => prev.filter((_, i) => i !== idx))}
-                      className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-[var(--pc-muted)] hover:text-rose-600 cursor-pointer"
+                      className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[var(--pc-muted)] hover:text-rose-600 cursor-pointer"
                     >
                       <ZenCloseIcon className="w-4 h-4" />
                     </button>
@@ -306,14 +364,7 @@ export const PersonalGoalsHub: React.FC = () => {
     };
 
     const handleWriteGoalReflection = () => {
-      setJournalDraft((prev) => ({
-        ...prev,
-        notebook: 'life-chapters',
-        linkedGoalId: goal.id,
-        editingEntryId: null,
-        promptUsed: 'What concrete step toward your current goal felt meaningful today?',
-      }));
-      navigate('journal-new', { tab: 'explore' });
+      openGoalReflection(goal.id);
     };
 
     return (
@@ -325,7 +376,7 @@ export const PersonalGoalsHub: React.FC = () => {
           }`}
           onBack={() => navigate('goals-home', { tab: 'progress' })}
           action={
-            <div className="flex flex-wrap gap-2">
+            <div className="hidden lg:flex flex-wrap gap-2">
               {!stats.isAccomplished && (
                 <PrimaryButton onClick={() => markGoalAccomplished(goal.id)}>
                   <ZenCheckIcon className="w-5 h-5" />
@@ -435,7 +486,7 @@ export const PersonalGoalsHub: React.FC = () => {
             <button
               type="button"
               onClick={handleWriteGoalReflection}
-              className="text-xs font-semibold text-[var(--pc-accent)] hover:underline cursor-pointer"
+              className="inline-flex items-center min-h-[44px] px-2 -mr-2 text-xs font-semibold text-[var(--pc-accent)] hover:underline cursor-pointer"
             >
               + Document progress
             </button>
@@ -509,10 +560,12 @@ export const PersonalGoalsHub: React.FC = () => {
         subtitle="Decide what matters most, work steady daily steps, and tie your Life Journal notes to real accomplishment."
         onBack={() => navigate('progress-dashboard', { tab: 'progress' })}
         action={
-          <PrimaryButton onClick={() => navigate('goals-create', { tab: 'progress' })}>
-            <ZenPlusIcon className="w-5 h-5" />
-            Create Goal
-          </PrimaryButton>
+          <div className="hidden lg:block">
+            <PrimaryButton onClick={() => navigate('goals-create', { tab: 'progress' })}>
+              <ZenPlusIcon className="w-5 h-5" />
+              Create Goal
+            </PrimaryButton>
+          </div>
         }
       />
 
@@ -571,7 +624,7 @@ export const PersonalGoalsHub: React.FC = () => {
         <button
           type="button"
           onClick={() => setTabFilter('active')}
-          className={`px-4 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
+          className={`min-h-[44px] px-4 py-2 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
             tabFilter === 'active'
               ? 'bg-[var(--pc-surface)] text-[var(--pc-charcoal)] shadow-xs'
               : 'text-[var(--pc-muted)] hover:text-[var(--pc-charcoal)]'
@@ -582,7 +635,7 @@ export const PersonalGoalsHub: React.FC = () => {
         <button
           type="button"
           onClick={() => setTabFilter('accomplished')}
-          className={`px-4 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
+          className={`min-h-[44px] px-4 py-2 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
             tabFilter === 'accomplished'
               ? 'bg-[var(--pc-surface)] text-[var(--pc-charcoal)] shadow-xs'
               : 'text-[var(--pc-muted)] hover:text-[var(--pc-charcoal)]'

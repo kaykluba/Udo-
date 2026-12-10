@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { GUIDED_VIDEO_LESSONS, UNLOCKABLE_FEATURES } from '../../data/seedCatalog';
 import { useWellness } from '../../context/WellnessContext';
+import { useMobileThumbBar } from '../../context/MobileThumbBarContext';
 import { GuidedVideoScene } from '../../types/wellness';
 import { audioEngine } from '../../utils/audioEngine';
 import { useMediaSession, useWakeLock } from '../../utils/mobileBridge';
@@ -21,6 +22,7 @@ import {
 import {
   ZenArrowRightIcon,
   ZenCheckIcon,
+  ZenChevronLeftIcon,
   ZenCloseIcon,
   ZenDawnStarIcon,
   ZenHeadphonesIcon,
@@ -101,6 +103,22 @@ export const GuidedVideoStudio: React.FC = () => {
   const dawnGoldUnlocked =
     featureUnlocks.find((f) => f.id === 'dawn-gold-canvas')?.unlocked ?? false;
 
+  useMobileThumbBar(
+    view === 'videos-library'
+      ? {
+          back: {
+            label: 'Back',
+            onClick: () => navigate('practice-hub', { tab: 'practice' }),
+          },
+          primary: {
+            label: 'Earn via Goals (+12 pts)',
+            icon: <ZenTargetIcon className="w-4 h-4" />,
+            onClick: () => navigate('goals-home', { tab: 'progress' }),
+          },
+        }
+      : null
+  );
+
   // Player state
   const activeVideo =
     videoLessons.find((v) => v.id === selectedVideoId) || videoLessons[0];
@@ -110,53 +128,57 @@ export const GuidedVideoStudio: React.FC = () => {
   const [elapsedSec, setElapsedSec] = useState(0);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
-  // Sync WebAudio soundscape when entering fullscreen player
+  // Reset progress cleanly when entering a video lesson
   useEffect(() => {
-    if (view !== 'video-player') {
-      audioEngine.stopAll();
-      return;
-    }
+    if (view !== 'video-player') return;
     setElapsedSec(0);
     setIsPlaying(true);
-    if (soundEnabled && activeVideo.unlocked) {
-      audioEngine.playMix({
-        layers: activeVideo.soundLayers,
-        monoCompatible: preferences.audio.monoCompatibleBinaural,
-        masterVolume: Math.max(0.25, preferences.audio.defaultVolume * 0.75),
-      });
-    }
     return () => {
       audioEngine.stopAll();
     };
   }, [view, activeVideo.id]);
 
-  // Toggle audio mute/unmute during video playback
+  // Single unified audio sync for active video playback
   useEffect(() => {
     if (view !== 'video-player') return;
-    if (isPlaying && soundEnabled && activeVideo.unlocked) {
-      audioEngine.playMix({
-        layers: activeVideo.soundLayers,
-        monoCompatible: preferences.audio.monoCompatibleBinaural,
-        masterVolume: Math.max(0.25, preferences.audio.defaultVolume * 0.75),
-      });
-    } else {
-      audioEngine.stopAll();
+    if (isPlaying && soundEnabled && activeVideo.unlocked && elapsedSec < activeVideo.durationSeconds) {
+      if (!audioEngine.getIsPlaying()) {
+        audioEngine.playMix({
+          layers: activeVideo.soundLayers,
+          monoCompatible: preferences.audio.monoCompatibleBinaural,
+          masterVolume: Math.max(0.25, preferences.audio.defaultVolume * 0.75),
+        });
+      }
+    } else if (audioEngine.getIsPlaying()) {
+      audioEngine.fadeOutAndStop(0.25);
     }
-  }, [isPlaying, soundEnabled, view, activeVideo.unlocked]);
+  }, [
+    view,
+    activeVideo.id,
+    activeVideo.unlocked,
+    activeVideo.soundLayers,
+    activeVideo.durationSeconds,
+    isPlaying,
+    soundEnabled,
+    elapsedSec >= activeVideo.durationSeconds,
+    preferences.audio.monoCompatibleBinaural,
+    preferences.audio.defaultVolume,
+  ]);
 
-  // Playback timer
+  // Playback timer with clean fade-out at video completion
   useEffect(() => {
     if (view !== 'video-player' || !isPlaying) return;
     const timer = window.setInterval(() => {
-      setElapsedSec((prev) => {
-        if (prev + 1 >= activeVideo.durationSeconds) {
-          return activeVideo.durationSeconds;
-        }
-        return prev + 1;
-      });
+      setElapsedSec((prev) => Math.min(activeVideo.durationSeconds, prev + 1));
     }, 1000);
     return () => window.clearInterval(timer);
   }, [view, isPlaying, activeVideo.durationSeconds]);
+
+  useEffect(() => {
+    if (view === 'video-player' && isPlaying && elapsedSec >= activeVideo.durationSeconds) {
+      setIsPlaying(false);
+    }
+  }, [view, isPlaying, elapsedSec, activeVideo.durationSeconds]);
 
   useWakeLock(view === 'video-player' && isPlaying, 'guided-video');
 
@@ -355,7 +377,7 @@ export const GuidedVideoStudio: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setUseDawnGold((v) => !v)}
-                className={`min-h-[40px] px-3 rounded-xl text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
+                className={`min-h-[44px] px-3.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
                   useDawnGold
                     ? 'bg-amber-400 text-slate-950 border-amber-300'
                     : 'bg-white/10 text-white border-white/25 hover:bg-white/20'
@@ -401,8 +423,8 @@ export const GuidedVideoStudio: React.FC = () => {
           )}
         </main>
 
-        {/* Bottom Transport & Complete Reward Bar */}
-        <footer className="relative z-10 px-4 sm:px-8 pt-4 pb-7 bg-gradient-to-t from-black/75 via-black/45 to-transparent space-y-4">
+        {/* Bottom Transport & Complete Reward Bar (Natural Thumb Reach) */}
+        <footer className="relative z-10 px-4 sm:px-8 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] bg-gradient-to-t from-black/80 via-black/50 to-transparent space-y-3.5">
           <div className="max-w-3xl mx-auto space-y-2">
             <div className="flex items-center justify-between text-xs font-mono-tabular text-white/80">
               <span>{formatTimeMMSS(elapsedSec)}</span>
@@ -419,20 +441,48 @@ export const GuidedVideoStudio: React.FC = () => {
             />
           </div>
 
-          <div className="max-w-3xl mx-auto flex flex-wrap items-center justify-between gap-3">
+          <div className="max-w-3xl mx-auto flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setIsPlaying((p) => !p)}
-                className="inline-flex items-center gap-2 min-h-[46px] px-5 rounded-xl bg-white text-slate-950 font-semibold text-sm cursor-pointer hover:bg-white/90"
+                data-testid="video-bottom-back"
+                onClick={() => {
+                  audioEngine.stopAll();
+                  navigate('videos-library', { tab: 'practice' });
+                }}
+                className="inline-flex items-center gap-1.5 min-h-[48px] px-4 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-semibold cursor-pointer"
               >
-                {isPlaying ? <ZenPauseIcon className="w-5 h-5" /> : <ZenPlayIcon filled className="w-5 h-5" />}
-                <span>{isPlaying ? 'Pause' : 'Resume'}</span>
+                <ZenChevronLeftIcon className="w-4 h-4" />
+                <span>Back</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  audioEngine.unlockAudio();
+                  if (!isPlaying && elapsedSec >= activeVideo.durationSeconds) {
+                    setElapsedSec(0);
+                  }
+                  setIsPlaying((p) => !p);
+                }}
+                className="inline-flex items-center gap-2 min-h-[48px] px-5 rounded-xl bg-white text-slate-950 font-semibold text-sm cursor-pointer hover:bg-white/90"
+              >
+                {isPlaying ? (
+                  <ZenPauseIcon className="w-5 h-5" />
+                ) : (
+                  <ZenPlayIcon filled className="w-5 h-5" />
+                )}
+                <span>
+                  {isPlaying
+                    ? 'Pause'
+                    : elapsedSec >= activeVideo.durationSeconds
+                    ? 'Replay'
+                    : 'Resume'}
+                </span>
               </button>
               <button
                 type="button"
                 onClick={() => setElapsedSec((prev) => Math.max(0, prev - 15))}
-                className="min-h-[46px] px-3.5 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-semibold cursor-pointer"
+                className="min-h-[48px] px-3.5 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-semibold cursor-pointer"
               >
                 -15s
               </button>
@@ -441,7 +491,7 @@ export const GuidedVideoStudio: React.FC = () => {
             <button
               type="button"
               onClick={handleFinishVideo}
-              className="inline-flex items-center gap-2 min-h-[46px] px-5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-semibold text-sm cursor-pointer shadow-lg"
+              className="inline-flex items-center justify-center gap-2 min-h-[48px] px-5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-semibold text-sm cursor-pointer shadow-lg w-full sm:w-auto"
             >
               <ZenCheckIcon className="w-5 h-5" />
               <span>
@@ -464,7 +514,10 @@ export const GuidedVideoStudio: React.FC = () => {
         subtitle="Stay consistent with breath, goals, and journaling to unlock guided visual lessons and bonus sanctuary features."
         onBack={() => navigate('practice-hub', { tab: 'practice' })}
         action={
-          <SecondaryButton onClick={() => navigate('goals-home', { tab: 'progress' })}>
+          <SecondaryButton
+            className="hidden lg:inline-flex"
+            onClick={() => navigate('goals-home', { tab: 'progress' })}
+          >
             <ZenTargetIcon className="w-4 h-4" />
             Earn via Goals (+12 pts/step)
           </SecondaryButton>
@@ -542,23 +595,23 @@ export const GuidedVideoStudio: React.FC = () => {
                   video.unlocked ? '' : 'opacity-90'
                 }`}
               >
-                {/* Visual Preview Thumbnail */}
+                {/* Visual Preview Header */}
                 <div
-                  className="h-36 p-4 flex flex-col justify-between relative text-white"
+                  className="h-48 sm:h-52 p-4 pb-8 flex flex-col justify-between relative text-white overflow-hidden"
                   style={{
-                    background: `linear-gradient(135deg, ${palette.bg1} 0%, ${palette.bg2} 100%)`,
+                    background: `radial-gradient(circle at 75% 22%, rgba(255,255,255,0.18) 0%, transparent 55%), linear-gradient(135deg, ${palette.bg1} 0%, ${palette.bg2} 100%)`,
                   }}
                 >
-                  <div className="flex items-center justify-between gap-2 text-xs font-medium">
+                  <div className="relative z-10 flex items-center justify-between gap-2 text-xs font-medium">
                     <span className="opacity-90">
                       Lesson {video.order} · {video.category}
                     </span>
                     <span className="font-mono-tabular opacity-90">{video.durationMinutes} min</span>
                   </div>
 
-                  <div className="flex items-center justify-between gap-3">
+                  <div className="relative z-10 flex items-center justify-between gap-3">
                     {video.unlocked ? (
-                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-300">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-200">
                         <ZenUnlockIcon className="w-4 h-4" />
                         {video.watched ? 'Watched' : 'Unlocked'}
                       </span>
@@ -576,10 +629,15 @@ export const GuidedVideoStudio: React.FC = () => {
                       )}
                     </div>
                   </div>
+
+                  <div
+                    className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[var(--pc-surface)] via-[var(--pc-surface)]/45 to-transparent pointer-events-none"
+                    aria-hidden="true"
+                  />
                 </div>
 
                 {/* Metadata & Action */}
-                <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+                <div className="relative -mt-3 p-5 pt-2 flex-1 flex flex-col justify-between gap-4">
                   <div>
                     <h4 className="font-display text-xl font-semibold text-[var(--pc-charcoal)]">
                       {video.title}

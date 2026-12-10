@@ -127,7 +127,7 @@ export const ExploreHub: React.FC = () => {
                     type="button"
                     aria-selected={active}
                     onClick={() => setActiveCategory(tab.id)}
-                    className={`relative px-4 py-2.5 text-sm font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                    className={`relative min-h-[44px] px-4 py-2.5 text-sm font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                       active
                         ? 'text-[#14261D] dark:text-[#F6F4EE]'
                         : 'text-[var(--pc-muted)] hover:text-[var(--pc-charcoal)]'
@@ -205,7 +205,7 @@ export const ExploreHub: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate('sleep-home', { tab: 'practice' })}
-              className="text-sm font-semibold text-[#1B3B2B] dark:text-[#D4AF37] hover:underline cursor-pointer"
+              className="inline-flex items-center min-h-[44px] px-2 -mr-2 text-sm font-semibold text-[#1B3B2B] dark:text-[#D4AF37] hover:underline cursor-pointer"
             >
               Open Sleep Studio →
             </button>
@@ -248,7 +248,7 @@ export const ExploreHub: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate('sound-albums', { tab: 'practice' })}
-              className="text-sm font-semibold text-[#1B3B2B] dark:text-[#D4AF37] hover:underline cursor-pointer"
+              className="inline-flex items-center min-h-[44px] px-2 -mr-2 text-sm font-semibold text-[#1B3B2B] dark:text-[#D4AF37] hover:underline cursor-pointer"
             >
               All {AUDIO_ALBUMS.length} albums →
             </button>
@@ -349,11 +349,11 @@ export const ExploreHub: React.FC = () => {
             <h3 className="font-display text-2xl sm:text-[26px] font-semibold text-[var(--pc-charcoal)]">
               Movement, Breath &amp; Goal Programs
             </h3>
-            <div className="flex flex-wrap items-center gap-4">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-4">
               <button
                 type="button"
                 onClick={() => navigate('videos-library', { tab: 'practice' })}
-                className="text-sm font-semibold text-[#1B3B2B] dark:text-[#D4AF37] hover:underline cursor-pointer inline-flex items-center gap-1.5"
+                className="min-h-[44px] px-2 text-sm font-semibold text-[#1B3B2B] dark:text-[#D4AF37] hover:underline cursor-pointer inline-flex items-center gap-1.5"
               >
                 <ZenVideoIcon className="w-4 h-4" />
                 Guided Videos →
@@ -361,7 +361,7 @@ export const ExploreHub: React.FC = () => {
               <button
                 type="button"
                 onClick={() => navigate('goals-home', { tab: 'progress' })}
-                className="text-sm font-semibold text-[#1B3B2B] dark:text-[#D4AF37] hover:underline cursor-pointer inline-flex items-center gap-1.5"
+                className="min-h-[44px] px-2 text-sm font-semibold text-[#1B3B2B] dark:text-[#D4AF37] hover:underline cursor-pointer inline-flex items-center gap-1.5"
               >
                 <ZenTargetIcon className="w-4 h-4" />
                 Personal Goals →
@@ -369,7 +369,7 @@ export const ExploreHub: React.FC = () => {
               <button
                 type="button"
                 onClick={() => navigate('habit-home', { tab: 'explore' })}
-                className="text-sm font-semibold text-[#1B3B2B] dark:text-[#D4AF37] hover:underline cursor-pointer inline-flex items-center gap-1.5"
+                className="min-h-[44px] px-2 text-sm font-semibold text-[#1B3B2B] dark:text-[#D4AF37] hover:underline cursor-pointer inline-flex items-center gap-1.5"
               >
                 <ZenSproutIcon className="w-4 h-4" />
                 Habit Transformation →
@@ -410,7 +410,7 @@ export const ExploreHub: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => navigate('breathing-library', { tab: 'practice' })}
-                  className="text-xs font-medium text-[#1B3B2B] dark:text-[#D4AF37] hover:underline cursor-pointer"
+                  className="inline-flex items-center min-h-[44px] px-2 -mr-2 text-xs font-medium text-[#1B3B2B] dark:text-[#D4AF37] hover:underline cursor-pointer"
                 >
                   All {BREATHING_PATTERNS.length} patterns →
                 </button>
@@ -446,7 +446,7 @@ export const ExploreHub: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => navigate('meditation-library', { tab: 'practice' })}
-                  className="text-xs font-medium text-[#1B3B2B] dark:text-[#D4AF37] hover:underline cursor-pointer"
+                  className="inline-flex items-center min-h-[44px] px-2 -mr-2 text-xs font-medium text-[#1B3B2B] dark:text-[#D4AF37] hover:underline cursor-pointer"
                 >
                   All sessions →
                 </button>

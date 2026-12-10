@@ -8,9 +8,11 @@ import {
   SOUND_TRACKS,
 } from '../../data/seedCatalog';
 import { useWellness } from '../../context/WellnessContext';
+import { useMobileThumbBar } from '../../context/MobileThumbBarContext';
 import { audioEngine } from '../../utils/audioEngine';
 import { formatTimeMMSS, SPATIAL_AUDIO_MODES } from '../../utils/wellnessLogic';
 import { ImmersiveSessionShell } from '../visuals/ImmersiveSessionShell';
+import { FullBleedStageBackdrop, GradientHeroBanner } from '../ui/EditorialPrimitives';
 import {
   PrimaryButton,
   ResilientImage,
@@ -58,6 +60,44 @@ export const SleepStudio: React.FC = () => {
 
   const sleepAlbums = AUDIO_ALBUMS.filter((a) => a.featuredInSleep);
   const sleepSounds = SOUND_TRACKS.filter((s) => s.sleepFriendly !== false);
+
+  useMobileThumbBar(
+    view === 'sleep-home'
+      ? {
+          back: {
+            label: 'Back',
+            onClick: () => navigate('practice-hub', { tab: 'practice' }),
+          },
+          secondary: {
+            label: 'Mixer',
+            icon: <ZenSlidersIcon className="w-4 h-4" />,
+            onClick: () => navigate('sound-mixer', { tab: 'practice' }),
+          },
+          primary: {
+            label: 'Play Sleep Album',
+            icon: <ZenMoonIcon className="w-4 h-4" />,
+            onClick: () => {
+              audioEngine.unlockAudio();
+              startAlbumTrack('album-nocturnal-monsoon', 0, { fadeOut: fadeOutEnabled });
+              recordCompletedSession('Sleep', 'Nocturnal Monsoon Sleep Album', 15);
+              navigate('sleep-player', { tab: 'practice' });
+            },
+          },
+        }
+      : view === 'sleep-library'
+      ? {
+          back: {
+            label: 'Back',
+            onClick: () => navigate('sleep-home', { tab: 'practice' }),
+          },
+          primary: {
+            label: 'Open Sleep Mixer',
+            icon: <ZenSlidersIcon className="w-4 h-4" />,
+            onClick: () => navigate('sound-mixer', { tab: 'practice' }),
+          },
+        }
+      : null
+  );
 
   const sleepQuickMixes = [
     {
@@ -116,7 +156,7 @@ export const SleepStudio: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate('practice-hub', { tab: 'practice' })}
-              className="text-xs text-[#D4AF37] hover:underline mb-2 cursor-pointer"
+              className="inline-flex items-center min-h-[44px] px-2 -ml-2 text-xs text-[#D4AF37] hover:underline mb-1 cursor-pointer"
             >
               ← Back to Practice Studios
             </button>
@@ -148,21 +188,18 @@ export const SleepStudio: React.FC = () => {
         </div>
 
         {/* Hero Wind-Down */}
-        <div className="rounded-2xl overflow-hidden border border-[#D4AF37]/25 shadow-lg grid grid-cols-1 md:grid-cols-12 items-stretch bg-[#0E251C]">
-          <div className="md:col-span-5 min-h-[200px]">
-            <ResilientImage
-              src={SANCTUARY_IMAGES.sleep}
-              alt="Peaceful midnight emerald bedroom sanctuary"
-              className="w-full h-full object-cover"
-            />
-          </div>
-          <div className="md:col-span-7 p-6 flex flex-col justify-between gap-4">
+        <GradientHeroBanner
+          image={SANCTUARY_IMAGES.sleep}
+          imageAlt="Peaceful midnight emerald bedroom sanctuary"
+          variant="sleep"
+        >
+          <div className="space-y-4">
             <div>
               <div className="text-xs font-semibold text-[#D4AF37]">Featured Sleep Journey</div>
-              <h3 className="font-display text-2xl sm:text-[28px] font-semibold mt-1">
+              <h3 className="font-display text-2xl sm:text-[32px] font-semibold text-[#F3F1EA] mt-1 leading-tight">
                 Nocturnal Monsoon &amp; 3 Hz Drift
               </h3>
-              <p className="text-sm text-[#9BB0A5] mt-2 leading-relaxed">
+              <p className="text-sm text-[#C7D3CC] mt-2 leading-relaxed">
                 Travel across 5 seamless chapters from courtyard rain into distant thunder, marsh
                 tree frogs, woodland owls, and a 3 Hz Delta fade-out. Not a medical sleep treatment.
               </p>
@@ -195,7 +232,7 @@ export const SleepStudio: React.FC = () => {
               </button>
             </div>
           </div>
-        </div>
+        </GradientHeroBanner>
 
         {/* Sleep Albums Collection */}
         <section className="space-y-3">
@@ -207,63 +244,67 @@ export const SleepStudio: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate('sound-albums', { tab: 'practice' })}
-              className="text-xs text-[#D4AF37] hover:underline cursor-pointer"
+              className="min-h-[44px] px-2 text-xs text-[#D4AF37] hover:underline cursor-pointer"
             >
               All albums &amp; beat tapes
             </button>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
             {sleepAlbums.map((album) => {
               const totalMin = album.tracks.reduce((acc, t) => acc + t.durationMinutes, 0);
               return (
-                <div
+                <article
                   key={album.id}
-                  className="p-4 rounded-2xl bg-[#0E251C] border border-[#D4AF37]/15 flex flex-col justify-between gap-4"
+                  className="group relative rounded-3xl overflow-hidden bg-[#0E251C] border border-[#D4AF37]/20 min-h-[300px] flex flex-col justify-end shadow-lg transition-transform duration-200 hover:-translate-y-0.5"
                 >
-                  <div className="flex items-start gap-3">
-                    <div className="w-18 h-18 rounded-xl overflow-hidden shrink-0 border border-[#D4AF37]/20">
-                      <ResilientImage
-                        src={album.coverImage}
-                        alt={album.title}
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-[11px] text-[#D4AF37]">
+                  <ResilientImage
+                    src={album.coverImage}
+                    alt={album.title}
+                    className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                  />
+                  <div
+                    className="absolute inset-0 bg-gradient-to-t from-[#0E251C] via-[#0E251C]/72 to-black/10"
+                    aria-hidden="true"
+                  />
+                  <div className="relative z-10 p-5 pt-24 flex flex-col justify-between gap-4">
+                    <div>
+                      <div className="text-[11px] font-medium text-[#D4AF37]">
                         {album.kind} · {album.tracks.length} tracks · {totalMin}m
                       </div>
-                      <h4 className="font-display text-lg font-medium mt-0.5 leading-snug">
+                      <h4 className="font-display text-xl font-semibold text-[#F3F1EA] mt-0.5 leading-snug">
                         {album.title}
                       </h4>
-                      <p className="text-xs text-[#9BB0A5] mt-1 line-clamp-2">{album.subtitle}</p>
+                      <p className="text-xs text-[#C7D3CC] mt-1 line-clamp-2 leading-relaxed">
+                        {album.subtitle}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          audioEngine.unlockAudio();
+                          startAlbumTrack(album.id, 0, { fadeOut: fadeOutEnabled });
+                          navigate('sleep-player', { tab: 'practice' });
+                        }}
+                        className="inline-flex items-center justify-center gap-1.5 min-h-[46px] px-4 rounded-xl bg-[#D4AF37] hover:bg-[#E3C565] text-[#0B1F17] text-sm font-semibold cursor-pointer transition-colors"
+                      >
+                        <ZenPlayIcon filled className="w-4 h-4" />
+                        Play
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAlbumReturnView('sleep-home');
+                          setSelectedAlbumId(album.id);
+                          navigate('sound-album-details', { tab: 'practice', id: album.id });
+                        }}
+                        className="inline-flex items-center justify-center min-h-[46px] px-4 rounded-xl bg-black/30 hover:bg-black/45 border border-[#D4AF37]/30 text-xs font-medium text-[#F3F1EA] cursor-pointer transition-colors"
+                      >
+                        Tracks
+                      </button>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        audioEngine.unlockAudio();
-                        startAlbumTrack(album.id, 0, { fadeOut: fadeOutEnabled });
-                        navigate('sleep-player', { tab: 'practice' });
-                      }}
-                      className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 rounded-xl bg-[#D4AF37] hover:bg-[#E3C565] text-[#0B1F17] text-sm font-semibold cursor-pointer transition-colors"
-                    >
-                      <ZenPlayIcon filled className="w-4 h-4" />
-                      Play
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAlbumReturnView('sleep-home');
-                        setSelectedAlbumId(album.id);
-                        navigate('sound-album-details', { tab: 'practice', id: album.id });
-                      }}
-                      className="inline-flex items-center justify-center min-h-[42px] px-3.5 rounded-xl border border-[#D4AF37]/25 text-xs font-medium text-[#F3F1EA] hover:bg-white/5 cursor-pointer transition-colors"
-                    >
-                      Tracks
-                    </button>
-                  </div>
-                </div>
+                </article>
               );
             })}
           </div>
@@ -340,7 +381,7 @@ export const SleepStudio: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate('sleep-home', { tab: 'practice' })}
-              className="text-xs text-[#D4AF37] hover:underline mb-2 cursor-pointer"
+              className="inline-flex items-center min-h-[44px] px-2 -ml-2 text-xs text-[#D4AF37] hover:underline mb-1 cursor-pointer"
             >
               ← Back to Sleep Home
             </button>
@@ -421,6 +462,12 @@ export const SleepStudio: React.FC = () => {
         energy={isActuallyPlaying ? 0.28 : 0.1}
         paused={!isActuallyPlaying}
         reducedMotion={preferences.accessibility.reducedMotion}
+        stageBackdrop={
+          <FullBleedStageBackdrop
+            image={activeAlbum?.coverImage || SANCTUARY_IMAGES.sleep}
+            alt={activeAlbum?.title || audioState.title}
+          />
+        }
         onBack={() => {
           setSleepDrawerOpen(false);
           navigate('sleep-home', { tab: 'practice' });
@@ -436,12 +483,72 @@ export const SleepStudio: React.FC = () => {
           </div>
         }
         bottomControls={
-          <div className="flex flex-wrap items-center justify-center gap-2.5">
+          <div className="w-full max-w-xl flex flex-wrap items-center justify-center gap-2.5">
+            {activeAlbum && (
+              <button
+                type="button"
+                aria-label="Previous sleep track"
+                onClick={() => {
+                  audioEngine.unlockAudio();
+                  prevAlbumTrack();
+                }}
+                className="inline-flex items-center justify-center min-h-[48px] min-w-[48px] px-3.5 rounded-full bg-black/35 hover:bg-black/50 border border-white/20 text-white cursor-pointer"
+              >
+                <ZenSkipBackIcon className="w-5 h-5" />
+              </button>
+            )}
+
+            <button
+              type="button"
+              aria-label={isActuallyPlaying ? 'Pause sleep audio' : 'Play sleep audio'}
+              onClick={() => {
+                audioEngine.unlockAudio();
+                if (audioState.isPlaying) {
+                  toggleAudioPause();
+                } else {
+                  startAudioMix({
+                    title: audioState.title,
+                    subtitle: audioState.subtitle,
+                    layers: audioState.layers,
+                    pureToneId: audioState.pureToneId,
+                    pureToneVolume: audioState.pureToneVolume,
+                    binauralId: audioState.binauralId,
+                    binauralVolume: audioState.binauralVolume,
+                    activeAlbumId: audioState.activeAlbumId,
+                    activeTrackIndex: audioState.activeTrackIndex,
+                    timerMinutes: audioState.timerMinutes || 30,
+                    fadeOut: fadeOutEnabled,
+                  });
+                }
+              }}
+              className="w-16 h-16 rounded-full bg-white text-[#16133B] shadow-2xl flex items-center justify-center hover:scale-105 active:scale-95 transition-transform cursor-pointer shrink-0"
+            >
+              {isActuallyPlaying ? (
+                <ZenPauseIcon className="w-7 h-7" />
+              ) : (
+                <ZenPlayIcon filled className="w-7 h-7 ml-0.5" />
+              )}
+            </button>
+
+            {activeAlbum && (
+              <button
+                type="button"
+                aria-label="Next sleep track"
+                onClick={() => {
+                  audioEngine.unlockAudio();
+                  nextAlbumTrack();
+                }}
+                className="inline-flex items-center justify-center min-h-[48px] min-w-[48px] px-3.5 rounded-full bg-black/35 hover:bg-black/50 border border-white/20 text-white cursor-pointer"
+              >
+                <ZenSkipForwardIcon className="w-5 h-5" />
+              </button>
+            )}
+
             <button
               type="button"
               aria-expanded={sleepDrawerOpen}
               onClick={() => setSleepDrawerOpen(true)}
-              className="inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-full bg-black/35 hover:bg-black/50 border border-white/20 text-white text-xs sm:text-sm font-semibold cursor-pointer"
+              className="inline-flex items-center gap-2 min-h-[48px] px-5 py-2.5 rounded-full bg-black/35 hover:bg-black/50 border border-white/20 text-white text-xs sm:text-sm font-semibold cursor-pointer"
             >
               <ZenSlidersIcon className="w-4 h-4" />
               <span>Timer, Volume &amp; 8D</span>
@@ -462,7 +569,7 @@ export const SleepStudio: React.FC = () => {
                     audioEngine.unlockAudio();
                     prevAlbumTrack();
                   }}
-                  className="inline-flex items-center gap-1.5 min-h-[42px] px-4 rounded-xl bg-white/12 hover:bg-white/20 text-xs font-semibold text-white cursor-pointer"
+                  className="inline-flex items-center gap-1.5 min-h-[46px] px-4 rounded-xl bg-white/12 hover:bg-white/20 text-xs font-semibold text-white cursor-pointer"
                 >
                   <ZenSkipBackIcon className="w-4 h-4" />
                   Previous
@@ -476,7 +583,7 @@ export const SleepStudio: React.FC = () => {
                     audioEngine.unlockAudio();
                     nextAlbumTrack();
                   }}
-                  className="inline-flex items-center gap-1.5 min-h-[42px] px-4 rounded-xl bg-white/12 hover:bg-white/20 text-xs font-semibold text-white cursor-pointer"
+                  className="inline-flex items-center gap-1.5 min-h-[46px] px-4 rounded-xl bg-white/12 hover:bg-white/20 text-xs font-semibold text-white cursor-pointer"
                 >
                   Next
                   <ZenSkipForwardIcon className="w-4 h-4" />
@@ -509,7 +616,7 @@ export const SleepStudio: React.FC = () => {
                   key={m}
                   type="button"
                   onClick={() => setSleepTimerMinutes(m, fadeOutEnabled)}
-                  className={`min-h-[40px] px-4 rounded-xl text-xs font-semibold cursor-pointer transition-colors ${
+                  className={`min-h-[44px] px-4 rounded-xl text-xs font-semibold cursor-pointer transition-colors ${
                     audioState.timerMinutes === m
                       ? 'bg-white text-[#16133B]'
                       : 'bg-white/12 text-white border border-white/15 hover:bg-white/20'
@@ -533,7 +640,7 @@ export const SleepStudio: React.FC = () => {
                     audioEngine.unlockAudio();
                     setSpatial8DEnabled(!preferences.audio.spatial8DEnabled);
                   }}
-                  className={`min-h-[38px] px-4 rounded-full text-xs font-semibold cursor-pointer ${
+                  className={`min-h-[44px] px-5 rounded-full text-xs font-semibold cursor-pointer ${
                     preferences.audio.spatial8DEnabled
                       ? 'bg-white text-[#16133B]'
                       : 'bg-white/15 text-white'
@@ -556,7 +663,7 @@ export const SleepStudio: React.FC = () => {
                           audioEngine.unlockAudio();
                           setSpatial8DMode(m.id);
                         }}
-                        className={`inline-flex items-center justify-center gap-1.5 min-h-[38px] px-2.5 rounded-xl text-xs font-semibold cursor-pointer transition-colors ${
+                        className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] px-2.5 rounded-xl text-xs font-semibold cursor-pointer transition-colors ${
                           selected
                             ? 'bg-white text-[#16133B]'
                             : 'bg-white/10 text-white border border-white/15 hover:bg-white/20'
@@ -581,7 +688,7 @@ export const SleepStudio: React.FC = () => {
                   setFadeOutEnabled(next);
                   setSleepTimerMinutes(audioState.timerMinutes, next);
                 }}
-                className={`min-h-[36px] px-4 rounded-full text-xs font-semibold cursor-pointer ${
+                className={`min-h-[44px] px-5 rounded-full text-xs font-semibold cursor-pointer ${
                   fadeOutEnabled ? 'bg-white text-[#16133B]' : 'bg-white/15 text-white'
                 }`}
               >
@@ -593,7 +700,7 @@ export const SleepStudio: React.FC = () => {
               type="button"
               disabled={!audioState.isPlaying}
               onClick={stopAudio}
-              className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-white/12 hover:bg-white/20 disabled:opacity-45 text-white text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center gap-2 min-h-[46px] px-4 py-2 rounded-xl bg-white/12 hover:bg-white/20 disabled:opacity-45 text-white text-xs font-semibold cursor-pointer"
             >
               <ZenStopIcon className="w-4 h-4" />
               Stop Audio
@@ -601,29 +708,21 @@ export const SleepStudio: React.FC = () => {
           </div>
         }
       >
-        <div className="max-w-lg mx-auto flex flex-col items-center text-center space-y-6">
-          {activeAlbum ? (
-            <div className="w-32 h-32 sm:w-40 sm:h-40 rounded-3xl overflow-hidden border border-white/30 shadow-2xl">
-              <ResilientImage
-                src={activeAlbum.coverImage}
-                alt={activeAlbum.title}
-                className="w-full h-full object-cover"
-              />
-            </div>
-          ) : (
-            <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-white/10 border border-white/25 flex items-center justify-center shadow-2xl">
-              <ZenMoonIcon className="w-12 h-12 text-white" />
+        <div className="max-w-lg mx-auto flex flex-col items-center text-center space-y-4 pt-[26dvh] sm:pt-[28dvh] pb-2">
+          {!activeAlbum && (
+            <div className="w-14 h-14 rounded-full bg-black/28 border border-white/20 flex items-center justify-center shadow-lg">
+              <ZenMoonIcon className="w-7 h-7 text-white" />
             </div>
           )}
 
           <div className="space-y-2">
-            <div className="text-xs font-semibold uppercase tracking-wider text-white/75">
+            <div className="text-xs font-semibold uppercase tracking-wider text-white/80 drop-shadow-sm">
               {audioState.subtitle}
             </div>
-            <h2 className="font-display text-3xl sm:text-4xl font-semibold text-white">
+            <h2 className="font-display text-3xl sm:text-5xl font-semibold text-white drop-shadow-md">
               {audioState.title}
             </h2>
-            <p className="text-xs sm:text-sm text-white/75">
+            <p className="text-xs sm:text-sm text-white/85 drop-shadow-sm">
               {audioState.layers
                 .map((l) => SOUND_TRACKS.find((s) => s.id === l.id)?.title || l.id)
                 .join(' · ')}
@@ -631,23 +730,6 @@ export const SleepStudio: React.FC = () => {
               {binaural ? ` · ${binaural.beatHz} Hz ${binaural.band}` : ''}
             </p>
           </div>
-
-          <button
-            type="button"
-            disabled={!audioState.isPlaying}
-            aria-label={audioState.isPaused ? 'Resume sleep audio' : 'Pause sleep audio'}
-            onClick={() => {
-              audioEngine.unlockAudio();
-              toggleAudioPause();
-            }}
-            className="w-20 h-20 rounded-full bg-white text-[#16133B] disabled:opacity-45 shadow-2xl flex items-center justify-center hover:scale-105 active:scale-95 transition-transform cursor-pointer"
-          >
-            {audioState.isPaused ? (
-              <ZenPlayIcon filled className="w-8 h-8 ml-0.5" />
-            ) : (
-              <ZenPauseIcon className="w-8 h-8" />
-            )}
-          </button>
         </div>
       </ImmersiveSessionShell>
     );

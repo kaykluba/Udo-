@@ -27,11 +27,11 @@ export const SANCTUARY_IMAGES = {
   meditation: '/src/assets/images/meditation_mist_lake_1796421324809.jpg',
   sound: '/src/assets/images/sound_singing_bowls_1796421324979.jpg',
   sleep: '/src/assets/images/sleep_night_sanctuary_1796421324761.jpg',
-  albumMonsoon: '/src/assets/images/sleep_night_sanctuary_1796421324761.jpg',
-  albumCanopy: '/src/assets/images/meditation_mist_lake_1796421324809.jpg',
-  albumBowls: '/src/assets/images/sound_singing_bowls_1796421324979.jpg',
-  albumFocus: '/src/assets/images/zen_welcome_sanctuary_1796421323993.jpg',
-  albumWaters: '/src/assets/images/yoga_hatha_studio_1796421323954.jpg',
+  albumMonsoon: '/src/assets/images/album_nocturnal_monsoon_1796893941284.jpg',
+  albumCanopy: '/src/assets/images/album_midnight_canopy_1796893941611.jpg',
+  albumBowls: '/src/assets/images/album_harmonic_stillness_1796893943916.jpg',
+  albumFocus: '/src/assets/images/album_clarity_focus_1796893943379.jpg',
+  albumWaters: '/src/assets/images/album_twilight_waters_1796893942606.jpg',
 };
 
 export const MOOD_OPTIONS: {

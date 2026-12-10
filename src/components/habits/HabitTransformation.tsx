@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { COPING_HELPLINES } from '../../data/seedCatalog';
 import { useWellness } from '../../context/WellnessContext';
+import { useMobileThumbBar } from '../../context/MobileThumbBarContext';
 import { CurrencyCode, HabitCategory, HabitPlan } from '../../types/wellness';
 import { audioEngine } from '../../utils/audioEngine';
 import {
@@ -118,6 +119,163 @@ export const HabitTransformation: React.FC = () => {
     showToast('60-second breathing wave complete.', 'success');
   }, [quickBreathRunning, quickBreathSeconds, showToast]);
 
+  const checkedInToday = activeHabit ? activeHabit.checkInDates.includes(todayIso) : false;
+
+  const submitHabitPlan = () => {
+    if (!newTitle.trim() || !newGoal.trim()) {
+      showToast('Please enter a title and personal goal.', 'warning');
+      return;
+    }
+    const plan: HabitPlan = {
+      id: `habit-${Date.now()}`,
+      category: newCategory,
+      title: newTitle.trim(),
+      goalMode,
+      goal: newGoal.trim(),
+      startDate: newStartDate,
+      motivation: newMotivation.trim(),
+      approach: newApproach,
+      copingStrategy: newCoping.trim(),
+      smokingBaseline:
+        newCategory === 'Smoking'
+          ? {
+              cigarettesPerDay: Math.max(1, cigsPerDay),
+              costPerPack: Math.max(1, packCost),
+              cigarettesPerPack: 20,
+              currency,
+            }
+          : undefined,
+      checkInDates: [],
+      setbacks: [],
+      cravingReflections: [],
+    };
+    addHabitPlan(plan);
+    navigate('habit-dashboard', { tab: 'home', id: plan.id });
+  };
+
+  const submitCravingReflection = () => {
+    if (!activeHabit) return;
+    if (!cravingTrigger.trim()) {
+      showToast('Please note what triggered the craving.', 'warning');
+      return;
+    }
+    recordCravingReflection(activeHabit.id, {
+      trigger: cravingTrigger.trim(),
+      feeling: cravingFeeling.trim() || 'Restless',
+      whatHelped: cravingHelped.trim() || 'Paused for slow breathing',
+    });
+    setCravingTrigger('');
+    setCravingFeeling('');
+    setCravingHelped('');
+    navigate('habit-dashboard', { tab: 'home', id: activeHabit.id });
+  };
+
+  const submitSetbackReflection = () => {
+    if (!activeHabit) return;
+    recordHabitSetback(activeHabit.id, {
+      trigger: setbackTrigger.trim() || 'Unexpected stress',
+      reflection: setbackReflection.trim() || 'Learning what support I need in that moment',
+      nextStep: setbackNextStep.trim() || 'Begin again gently today',
+    });
+    setSetbackTrigger('');
+    setSetbackReflection('');
+    setSetbackNextStep('');
+    navigate('habit-dashboard', { tab: 'home', id: activeHabit.id });
+  };
+
+  useMobileThumbBar(
+    view === 'habit-home'
+      ? {
+          back: { label: 'Back', onClick: () => navigate('explore-hub', { tab: 'explore' }) },
+          secondary: {
+            label: 'Craving Help',
+            onClick: () => navigate('habit-craving', { tab: 'home' }),
+          },
+          primary: {
+            label: 'New Journey',
+            icon: <ZenPlusIcon className="w-4 h-4" />,
+            onClick: () => navigate('habit-select', { tab: 'explore' }),
+          },
+        }
+      : view === 'habit-select'
+        ? {
+            back: { label: 'Back', onClick: () => navigate('habit-home', { tab: 'explore' }) },
+          }
+        : view === 'habit-create'
+          ? {
+              back: { label: 'Back', onClick: () => navigate('habit-select', { tab: 'explore' }) },
+              primary: {
+                label: 'Save Plan',
+                icon: <ZenCheckIcon className="w-4 h-4" />,
+                onClick: submitHabitPlan,
+              },
+            }
+          : view === 'habit-craving'
+            ? {
+                back: { label: 'Back', onClick: () => navigate('habit-dashboard', { tab: 'home' }) },
+                secondary: {
+                  label: quickBreathRunning ? 'Pause Breath' : '60s Breath',
+                  icon: <ZenBreathIcon className="w-4 h-4" />,
+                  onClick: () => {
+                    audioEngine.unlockAudio();
+                    setQuickBreathRunning((r) => !r);
+                  },
+                },
+                primary: {
+                  label: 'Log Reflection',
+                  icon: <ZenJournalIcon className="w-4 h-4" />,
+                  onClick: () => navigate('habit-craving-reflection', { tab: 'home' }),
+                },
+              }
+            : view === 'habit-craving-reflection'
+              ? {
+                  back: { label: 'Back', onClick: () => navigate('habit-craving', { tab: 'home' }) },
+                  primary: {
+                    label: 'Save Reflection',
+                    icon: <ZenCheckIcon className="w-4 h-4" />,
+                    onClick: submitCravingReflection,
+                  },
+                }
+              : view === 'habit-setback'
+                ? {
+                    back: {
+                      label: 'Back',
+                      onClick: () => navigate('habit-dashboard', { tab: 'home' }),
+                    },
+                    primary: {
+                      label: 'Save & Continue',
+                      icon: <ZenRefreshIcon className="w-4 h-4" />,
+                      onClick: submitSetbackReflection,
+                    },
+                  }
+                : view === 'habit-milestone'
+                  ? {
+                      back: {
+                        label: 'Back to Dashboard',
+                        onClick: () => navigate('habit-dashboard', { tab: 'home' }),
+                      },
+                    }
+                  : activeHabit
+                    ? {
+                        back: {
+                          label: 'Back',
+                          onClick: () => navigate('habit-home', { tab: 'explore' }),
+                        },
+                        secondary: {
+                          label: checkedInToday ? 'Checked In' : 'Check In',
+                          icon: <ZenCheckIcon className="w-4 h-4" />,
+                          disabled: checkedInToday,
+                          onClick: () => recordHabitCheckIn(activeHabit.id),
+                        },
+                        primary: {
+                          label: 'Need Support',
+                          icon: <ZenSproutIcon className="w-4 h-4" />,
+                          onClick: () => navigate('habit-craving', { tab: 'home' }),
+                        },
+                      }
+                    : null
+  );
+
   // Screen 36 — Transformation Home
   if (view === 'habit-home') {
     return (
@@ -126,7 +284,7 @@ export const HabitTransformation: React.FC = () => {
           title="Habit Transformation"
           subtitle="Compassionate change without guilt or punishment. Every mindful moment counts."
           action={
-            <div className="flex flex-wrap gap-2">
+            <div className="hidden lg:flex flex-wrap gap-2">
               <SecondaryButton onClick={() => navigate('habit-craving', { tab: 'home' })}>
                 Craving Support
               </SecondaryButton>
@@ -247,35 +405,7 @@ export const HabitTransformation: React.FC = () => {
   if (view === 'habit-create') {
     const handleCreatePlan = (e: React.FormEvent) => {
       e.preventDefault();
-      if (!newTitle.trim() || !newGoal.trim()) {
-        showToast('Please enter a title and personal goal.', 'warning');
-        return;
-      }
-      const plan: HabitPlan = {
-        id: `habit-${Date.now()}`,
-        category: newCategory,
-        title: newTitle.trim(),
-        goalMode,
-        goal: newGoal.trim(),
-        startDate: newStartDate,
-        motivation: newMotivation.trim(),
-        approach: newApproach,
-        copingStrategy: newCoping.trim(),
-        smokingBaseline:
-          newCategory === 'Smoking'
-            ? {
-                cigarettesPerDay: Math.max(1, cigsPerDay),
-                costPerPack: Math.max(1, packCost),
-                cigarettesPerPack: 20,
-                currency,
-              }
-            : undefined,
-        checkInDates: [],
-        setbacks: [],
-        cravingReflections: [],
-      };
-      addHabitPlan(plan);
-      navigate('habit-dashboard', { tab: 'home', id: plan.id });
+      submitHabitPlan();
     };
 
     return (
@@ -575,20 +705,7 @@ export const HabitTransformation: React.FC = () => {
             className="space-y-4"
             onSubmit={(e) => {
               e.preventDefault();
-              if (!activeHabit) return;
-              if (!cravingTrigger.trim()) {
-                showToast('Please note what triggered the craving.', 'warning');
-                return;
-              }
-              recordCravingReflection(activeHabit.id, {
-                trigger: cravingTrigger.trim(),
-                feeling: cravingFeeling.trim() || 'Restless',
-                whatHelped: cravingHelped.trim() || 'Paused for slow breathing',
-              });
-              setCravingTrigger('');
-              setCravingFeeling('');
-              setCravingHelped('');
-              navigate('habit-dashboard', { tab: 'home', id: activeHabit.id });
+              submitCravingReflection();
             }}
           >
             <InputField
@@ -634,16 +751,7 @@ export const HabitTransformation: React.FC = () => {
             className="space-y-4"
             onSubmit={(e) => {
               e.preventDefault();
-              if (!activeHabit) return;
-              recordHabitSetback(activeHabit.id, {
-                trigger: setbackTrigger.trim() || 'Unexpected stress',
-                reflection: setbackReflection.trim() || 'Learning what support I need in that moment',
-                nextStep: setbackNextStep.trim() || 'Begin again gently today',
-              });
-              setSetbackTrigger('');
-              setSetbackReflection('');
-              setSetbackNextStep('');
-              navigate('habit-dashboard', { tab: 'home', id: activeHabit.id });
+              submitSetbackReflection();
             }}
           >
             <p className="text-xs text-[var(--pc-muted)] p-3.5 rounded-xl bg-[#E7ECE6]/70 dark:bg-[#1A3C2D]">
@@ -729,7 +837,6 @@ export const HabitTransformation: React.FC = () => {
 
   const stats = calculateHabitJourneyDays(activeHabit, todayIso);
   const savings = estimateSmokeFreeSavings(activeHabit, todayIso);
-  const checkedInToday = activeHabit.checkInDates.includes(todayIso);
 
   return (
     <div className="space-y-6">
@@ -738,10 +845,12 @@ export const HabitTransformation: React.FC = () => {
         subtitle={`${activeHabit.category} · ${activeHabit.approach}`}
         onBack={() => navigate('habit-home', { tab: 'explore' })}
         action={
-          <PrimaryButton onClick={() => navigate('habit-craving', { tab: 'home' })}>
-            <ZenSproutIcon className="w-4 h-4" />
-            I Need Support Now
-          </PrimaryButton>
+          <div className="hidden lg:block">
+            <PrimaryButton onClick={() => navigate('habit-craving', { tab: 'home' })}>
+              <ZenSproutIcon className="w-4 h-4" />
+              I Need Support Now
+            </PrimaryButton>
+          </div>
         }
       />
 
@@ -827,7 +936,7 @@ export const HabitTransformation: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate('habit-craving-reflection', { tab: 'home' })}
-              className="text-xs font-medium text-[#1B3B2B] dark:text-[#D4AF37] hover:underline cursor-pointer"
+              className="inline-flex items-center min-h-[44px] px-2 -mr-2 text-xs font-medium text-[#1B3B2B] dark:text-[#D4AF37] hover:underline cursor-pointer"
             >
               + Add
             </button>

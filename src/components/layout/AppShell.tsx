@@ -1,12 +1,14 @@
 import React from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useWellness } from '../../context/WellnessContext';
+import { useMobileThumbBarState } from '../../context/MobileThumbBarContext';
 import { PrimaryTab } from '../../types/wellness';
 import { ELEMENTAL_THEME_META, formatTimeMMSS } from '../../utils/wellnessLogic';
 import { OfflineIndicator } from '../ui/PWAInstallBanner';
 import { IconButton } from '../ui/Primitives';
 import {
   ZenBowlIcon,
+  ZenChevronLeftIcon,
   ZenEnsoIcon,
   ZenHomeIcon,
   ZenJournalIcon,
@@ -15,6 +17,7 @@ import {
   ZenMoonThemeIcon,
   ZenPauseIcon,
   ZenPlayIcon,
+  ZenSpinnerIcon,
   ZenSproutIcon,
   ZenStoneIcon,
   ZenStopIcon,
@@ -53,6 +56,9 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     toggleAudioPause,
     stopAudio,
   } = useWellness();
+  const thumbBar = useMobileThumbBarState();
+  const thumbSnap = thumbBar?.snapshot ?? null;
+  const hasThumbBar = Boolean(thumbSnap);
 
   const isAdminView = view.startsWith('admin-');
   const isImmersive = IMMERSIVE_VIEWS.has(view);
@@ -78,7 +84,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             <button
               type="button"
               onClick={() => setActiveTab('home')}
-              className="font-display text-3xl font-semibold tracking-tight text-[var(--pc-charcoal)] hover:text-[var(--pc-accent)] transition-colors cursor-pointer whitespace-nowrap"
+              className="font-display text-3xl font-semibold tracking-tight text-[var(--pc-charcoal)] hover:text-[var(--pc-accent)] transition-colors cursor-pointer whitespace-nowrap min-h-[44px]"
             >
               Udo
             </button>
@@ -170,7 +176,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           <button
             type="button"
             onClick={() => navigate('profile-support', { tab: 'profile' })}
-            className="w-full flex items-center justify-between min-h-[38px] px-3.5 py-2 rounded-xl bg-[var(--pc-mist)] text-xs font-medium text-[var(--pc-charcoal)] hover:bg-[var(--pc-hover)] border border-[var(--pc-border)] transition-colors cursor-pointer"
+            className="w-full flex items-center justify-between min-h-[44px] px-3.5 py-2 rounded-xl bg-[var(--pc-mist)] text-xs font-medium text-[var(--pc-charcoal)] hover:bg-[var(--pc-hover)] border border-[var(--pc-border)] transition-colors cursor-pointer"
           >
             <span>Support Open Source</span>
             <ZenLotusIcon className="w-5 h-5 text-[var(--pc-accent)]" />
@@ -199,16 +205,20 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
       {/* Main Content Column */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Mobile Top Bar (compact 48px, adheres to <=15% combined mobile sticky cap) */}
-        <header className="lg:hidden sticky top-0 z-30 h-12 px-4 bg-[var(--pc-surface)]/86 backdrop-blur-lg border-b border-[var(--pc-border)] flex items-center justify-between gap-4">
+        {/* Mobile Top Bar: unpins when bottom thumb dock is active so aggregate sticky chrome stays <= 15% of viewport */}
+        <header
+          className={`lg:hidden h-12 px-4 bg-[var(--pc-surface)]/86 backdrop-blur-lg border-b border-[var(--pc-border)] flex items-center justify-between gap-4 ${
+            hasThumbBar ? 'relative z-20' : 'sticky top-0 z-30'
+          }`}
+        >
           <button
             type="button"
             onClick={() => setActiveTab('home')}
-            className="font-display text-xl font-semibold text-[var(--pc-charcoal)] whitespace-nowrap shrink-0 cursor-pointer"
+            className="font-display text-xl font-semibold text-[var(--pc-charcoal)] whitespace-nowrap shrink-0 cursor-pointer min-h-[44px] flex items-center"
           >
             Udo
           </button>
-          <div className="flex items-center gap-1 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
             <IconButton
               label="Toggle color theme"
               onClick={() =>
@@ -227,7 +237,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             <button
               type="button"
               onClick={() => navigate('habit-craving', { tab: 'home' })}
-              className="min-h-[36px] px-3 py-1 rounded-xl bg-[var(--pc-mist)] text-[var(--pc-charcoal)] border border-[var(--pc-border)] text-xs font-semibold whitespace-nowrap cursor-pointer"
+              className="min-h-[44px] px-3.5 py-1.5 rounded-xl bg-[var(--pc-mist)] text-[var(--pc-charcoal)] border border-[var(--pc-border)] text-xs font-semibold whitespace-nowrap cursor-pointer inline-flex items-center"
             >
               Calm Help
             </button>
@@ -246,11 +256,11 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
               className="px-4 sm:px-8 pt-3"
             >
-              <div className="max-w-5xl mx-auto rounded-2xl bg-[var(--pc-action)] text-[var(--pc-action-fg)] border border-[var(--pc-border)] px-4 py-2.5 flex items-center justify-between gap-3 shadow-md">
+              <div className="max-w-5xl mx-auto rounded-2xl bg-[var(--pc-action)] text-[var(--pc-action-fg)] border border-[var(--pc-border)] px-4 py-2 flex items-center justify-between gap-3 shadow-md">
                 <button
                   type="button"
                   onClick={() => navigate('sound-player', { tab: 'practice' })}
-                  className="flex items-center gap-2.5 min-w-0 text-left cursor-pointer"
+                  className="flex items-center gap-2.5 min-w-0 min-h-[44px] text-left cursor-pointer flex-1"
                 >
                   <ZenBowlIcon className="w-5 h-5 text-[var(--pc-action-fg)] shrink-0" />
                   <div className="min-w-0">
@@ -265,7 +275,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                     type="button"
                     aria-label={audioState.isPaused ? 'Resume audio' : 'Pause audio'}
                     onClick={toggleAudioPause}
-                    className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-black/15 hover:bg-black/25 cursor-pointer"
+                    className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-black/15 hover:bg-black/25 cursor-pointer"
                   >
                     {audioState.isPaused ? <ZenPlayIcon className="w-5 h-5" /> : <ZenPauseIcon className="w-5 h-5" />}
                   </button>
@@ -273,7 +283,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                     type="button"
                     aria-label="Stop audio"
                     onClick={stopAudio}
-                    className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-black/15 hover:bg-black/25 cursor-pointer"
+                    className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-black/15 hover:bg-black/25 cursor-pointer"
                   >
                     <ZenStopIcon className="w-4 h-4" />
                   </button>
@@ -283,10 +293,73 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           )}
         </AnimatePresence>
 
-        <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-8 py-6 pb-24 lg:pb-10">
+        <main
+          className={`flex-1 w-full max-w-6xl mx-auto px-4 sm:px-8 py-6 lg:pb-10 ${
+            hasThumbBar ? 'pb-40' : 'pb-24'
+          }`}
+        >
           {children}
         </main>
       </div>
+
+      {/* Contextual Mobile Sticky Thumb Dock (Natural Thumb Reach directly above Bottom Nav) */}
+      <AnimatePresence>
+        {thumbSnap && (
+          <motion.div
+            key="mobile-thumb-dock"
+            data-testid="mobile-thumb-bar"
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 10 }}
+            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+            className="lg:hidden fixed inset-x-0 z-30 bottom-[calc(4rem+env(safe-area-inset-bottom))] bg-[var(--pc-surface)]/95 backdrop-blur-lg border-t border-[var(--pc-border)] px-3 py-1.5 shadow-[0_-4px_20px_rgba(0,0,0,0.08)]"
+          >
+            <div className="max-w-xl mx-auto flex items-center justify-between gap-2">
+              {thumbSnap.hasBack && (
+                <button
+                  type="button"
+                  data-testid={thumbSnap.backTestId || 'thumb-back-btn'}
+                  onClick={() => thumbBar?.getHandlers().onBack?.()}
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[48px] px-3.5 rounded-2xl border border-[var(--pc-border)] bg-[var(--pc-mist)]/80 hover:bg-[var(--pc-hover)] text-sm font-semibold text-[var(--pc-charcoal)] whitespace-nowrap shrink-0 active:scale-[0.98] transition-transform cursor-pointer"
+                >
+                  <ZenChevronLeftIcon className="w-4 h-4 shrink-0" />
+                  <span>{thumbSnap.backLabel}</span>
+                </button>
+              )}
+
+              {thumbSnap.hasSecondary && (
+                <button
+                  type="button"
+                  disabled={thumbSnap.secondaryDisabled}
+                  data-testid={thumbSnap.secondaryTestId || 'thumb-secondary-btn'}
+                  onClick={() => thumbBar?.getHandlers().onSecondary?.()}
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[48px] px-3.5 rounded-2xl border-[1.5px] border-[var(--pc-accent)]/35 bg-[var(--pc-mist)] text-xs sm:text-sm font-semibold text-[var(--pc-charcoal)] whitespace-nowrap shrink-0 disabled:opacity-45 active:scale-[0.98] transition-transform cursor-pointer"
+                >
+                  {thumbBar?.getHandlers().secondaryIcon}
+                  <span className="truncate">{thumbSnap.secondaryLabel}</span>
+                </button>
+              )}
+
+              {thumbSnap.hasPrimary && (
+                <button
+                  type="button"
+                  disabled={thumbSnap.primaryDisabled || thumbSnap.primaryLoading}
+                  data-testid={thumbSnap.primaryTestId || 'thumb-primary-btn'}
+                  onClick={() => thumbBar?.getHandlers().onPrimary?.()}
+                  className="flex-1 inline-flex items-center justify-center gap-2 min-h-[48px] px-4 rounded-2xl bg-[var(--pc-action)] text-[var(--pc-action-fg)] hover:bg-[var(--pc-action-hover)] font-semibold text-sm shadow-sm whitespace-nowrap disabled:opacity-45 disabled:cursor-not-allowed active:scale-[0.98] transition-transform cursor-pointer"
+                >
+                  {thumbSnap.primaryLoading ? (
+                    <ZenSpinnerIcon className="w-4 h-4 shrink-0" />
+                  ) : (
+                    thumbBar?.getHandlers().primaryIcon
+                  )}
+                  <span className="truncate">{thumbSnap.primaryLabel}</span>
+                </button>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Mobile Bottom 5-Item Frosted Navigation (compact 64px height) */}
       <nav
@@ -301,7 +374,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               type="button"
               onClick={() => setActiveTab(item.id)}
               aria-current={active ? 'page' : undefined}
-              className={`relative flex flex-col items-center justify-center h-full min-h-[44px] text-[11px] font-medium transition-colors cursor-pointer ${
+              className={`relative flex flex-col items-center justify-center h-full min-h-[48px] text-[11px] font-medium transition-colors cursor-pointer ${
                 active
                   ? 'text-[var(--pc-accent)]'
                   : 'text-[var(--pc-muted)]'
