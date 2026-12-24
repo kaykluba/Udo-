@@ -4,6 +4,7 @@ import {
   AURORA_PALETTES,
   AuroraThemeId,
   buildAffirmationSentence,
+  buildBreathingEncouragementPlan,
   buildReminderNotificationContent,
   calculateHabitJourneyDays,
   calculateMindfulRhythm,
@@ -918,6 +919,72 @@ test('evaluateAudioTimerStep coordinates gentle fade-outs, track advances, and c
     }).action,
     'finish-session'
   );
+});
+
+test('buildBreathingEncouragementPlan creates personalized praise, early-finish care, milestones, and 3-step plan across all categories', () => {
+  const patterns: BreathingPattern[] = (
+    ['Calm', 'Focus', 'Sleep', 'Energy', 'Craving Relief'] as const
+  ).map((cat, idx) => ({
+    ...boxPattern,
+    id: `pat-${idx}`,
+    title: `${cat} Pattern`,
+    category: cat,
+    defaultMinutes: 3 + idx,
+  }));
+
+  // Personalized full completion (first session)
+  const firstRun = buildBreathingEncouragementPlan({
+    pattern: patterns[0],
+    allPatterns: patterns,
+    durationMinutes: 5,
+    completedCycles: 12,
+    totalBreathingSessions: 1,
+    userName: 'Maya Angelou',
+    finishedEarly: false,
+  });
+  assert.equal(firstRun.headline, 'Well done, Maya!');
+  assert.equal(firstRun.milestoneBadge, 'First Breath Ritual');
+  assert.match(firstRun.praise, /full 5 minutes/i);
+  assert.match(firstRun.praise, /12 cycles/i);
+  assert.match(firstRun.spokenClosingCue, /Well done, Maya/i);
+  assert.equal(firstRun.steps.length, 3);
+  assert.deepEqual(
+    firstRun.steps.map((s) => s.windowLabel),
+    ['Right now', 'Later today', 'Next session']
+  );
+  assert.notEqual(firstRun.nextSuggestion.id, patterns[0].id);
+
+  // Default 'Friend' fallback + compassionate early-finish copy + milestone progression
+  const earlyRun = buildBreathingEncouragementPlan({
+    pattern: patterns[4],
+    allPatterns: patterns,
+    durationMinutes: 1,
+    completedCycles: 1,
+    totalBreathingSessions: 6,
+    userName: 'Friend',
+    finishedEarly: true,
+  });
+  assert.equal(earlyRun.headline, 'Well done!');
+  assert.equal(earlyRun.milestoneBadge, 'Steady Sanctuary · Session 6');
+  assert.match(earlyRun.praise, /brief pause matters/i);
+  assert.match(earlyRun.praise, /1 minute/i);
+  assert.match(earlyRun.praise, /1 cycle\b/i);
+  assert.equal(earlyRun.spokenClosingCue.startsWith('Well done.'), true);
+
+  // All 5 categories return valid non-empty closing notes and steps
+  for (const pat of patterns) {
+    const plan = buildBreathingEncouragementPlan({
+      pattern: pat,
+      allPatterns: patterns,
+      durationMinutes: pat.defaultMinutes,
+      completedCycles: 4,
+      totalBreathingSessions: 18,
+    });
+    assert.equal(plan.milestoneBadge, 'Grounded Practice · Session 18');
+    assert.ok(plan.closingNote.length > 20);
+    assert.equal(plan.steps.length, 3);
+    assert.ok(plan.nextSuggestion.durationMinutes >= 1 && plan.nextSuggestion.durationMinutes <= 10);
+  }
 });
 
 

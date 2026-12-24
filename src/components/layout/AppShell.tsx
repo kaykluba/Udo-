@@ -66,7 +66,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
   if (isImmersive) {
     return (
-      <div className="min-h-[100dvh] bg-[#13112E] text-white">
+      <div className="min-h-[100dvh] bg-[#0B1511] text-white">
         {children}
       </div>
     );

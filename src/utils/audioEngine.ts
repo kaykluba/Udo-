@@ -1060,6 +1060,80 @@ class SanctuaryAudioEngine {
   }
 
   /**
+   * Warm harmonic welcome or closing bell for breathwork Start & Ending transitions.
+   * Always disconnects transient nodes on end to prevent graph leaks.
+   */
+  public playBreathSessionChime(
+    kind: 'start' | 'end',
+    volume = 0.65,
+    spokenLine?: string
+  ): void {
+    const ctx = this.ensureContext();
+    if (ctx && ctx.state !== 'closed' && this.dryBus) {
+      const notes =
+        kind === 'start'
+          ? [293.66, 440.0, 587.33]
+          : [261.63, 329.63, 392.0, 523.25];
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = kind === 'start' ? 1650 : 1450;
+      filter.Q.value = 0.7;
+
+      const panner = this.spatialEnabled
+        ? this.createHRTFPanner(ctx, '__breathSessionChime__', 0, 1)
+        : null;
+      let wetSend: GainNode | null = null;
+      if (panner) {
+        filter.connect(panner);
+        panner.connect(this.dryBus);
+        if (this.wetBus) {
+          wetSend = ctx.createGain();
+          wetSend.gain.value = 0.62;
+          panner.connect(wetSend);
+          wetSend.connect(this.wetBus);
+        }
+      } else {
+        filter.connect(this.dryBus);
+      }
+
+      const baseAmp = Math.max(0.14, Math.min(0.45, volume * 0.42));
+      const tBase = ctx.currentTime;
+      let remaining = notes.length;
+
+      notes.forEach((hz, idx) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = idx === 0 ? 'triangle' : 'sine';
+        const delay = kind === 'end' ? idx * 0.14 : idx * 0.08;
+        const dur = kind === 'end' ? 2.4 : 1.5;
+        const t0 = tBase + delay;
+        const peak = baseAmp / (1 + idx * 0.55);
+
+        osc.frequency.setValueAtTime(hz, t0);
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(peak, t0 + 0.06);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+
+        osc.connect(g);
+        g.connect(filter);
+        osc.onended = () => {
+          this.disconnectNodes([osc, g]);
+          remaining -= 1;
+          if (remaining <= 0) {
+            this.disconnectNodes([filter, panner, wetSend]);
+          }
+        };
+        osc.start(t0);
+        osc.stop(t0 + dur + 0.08);
+      });
+    }
+
+    if (spokenLine) {
+      this.speakGuidance(spokenLine, volume, false);
+    }
+  }
+
+  /**
    * Subtle warm low-passed wooden/water-drop pulse for breath beats 2..N
    * with gentle 8D spatial placement along the breath arc.
    */

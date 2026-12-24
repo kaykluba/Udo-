@@ -21,6 +21,11 @@ interface BreathworkVisualizerProps {
   noHoldMode: boolean;
   elapsedAnchorSeconds: number;
   resetToken: string;
+  displayOverride?: {
+    centerText: string;
+    subLabel?: string;
+    bloom01?: number;
+  };
 }
 
 interface FlowerCircleCoord {
@@ -161,11 +166,11 @@ function draw3DRoseFrame(
   }
 
   // Subtle deep velvet heart glow keeping the luminous white countdown numeral crisp in all phases
-  const heartRadius = worldScale * (0.34 + bloom01 * 0.22);
+  const heartRadius = worldScale * (0.44 + bloom01 * 0.18);
   const heartGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, heartRadius);
-  heartGrad.addColorStop(0, 'rgba(64, 4, 20, 0.42)');
-  heartGrad.addColorStop(0.55, 'rgba(90, 8, 28, 0.18)');
-  heartGrad.addColorStop(1, 'rgba(90, 8, 28, 0)');
+  heartGrad.addColorStop(0, 'rgba(42, 4, 14, 0.72)');
+  heartGrad.addColorStop(0.55, 'rgba(72, 6, 22, 0.36)');
+  heartGrad.addColorStop(1, 'rgba(72, 6, 22, 0)');
   ctx.fillStyle = heartGrad;
   ctx.beginPath();
   ctx.arc(cx, cy, heartRadius, 0, Math.PI * 2);
@@ -184,6 +189,7 @@ export const BreathworkVisualizer: React.FC<BreathworkVisualizerProps> = ({
   noHoldMode,
   elapsedAnchorSeconds,
   resetToken,
+  displayOverride,
 }) => {
   const { preferences } = useWellness();
   const elementTheme = preferences.elementTheme || 'earth';
@@ -208,6 +214,8 @@ export const BreathworkVisualizer: React.FC<BreathworkVisualizerProps> = ({
 
   const anchorRef = useRef<number>(elapsedAnchorSeconds);
   anchorRef.current = elapsedAnchorSeconds;
+  const overrideRef = useRef(displayOverride);
+  overrideRef.current = displayOverride;
 
   const initialPhase = getBreathingPhaseAtSecond(pattern, elapsedAnchorSeconds, noHoldMode);
   const folCircles = useMemo(() => buildFlowerOfLifeCircles(160, 38.6667), []);
@@ -220,27 +228,35 @@ export const BreathworkVisualizer: React.FC<BreathworkVisualizerProps> = ({
 
     const applyFrame = (elapsed: number) => {
       const m = computeBreathingFrameMetrics(pattern, elapsed, noHoldMode);
+      const ov = overrideRef.current;
+      const effectiveBloom =
+        ov && typeof ov.bloom01 === 'number' ? Math.max(0, Math.min(1, ov.bloom01)) : m.bloom01;
+      const effectiveProgress =
+        ov && typeof ov.bloom01 === 'number' ? effectiveBloom : m.phaseState.progress01;
+      const effectiveHaloScale =
+        ov && typeof ov.bloom01 === 'number' ? 0.92 + effectiveBloom * 0.22 : m.haloScale;
 
       if (countdownRef.current) {
-        const nextText = String(m.phaseState.phaseRemaining);
+        const nextText = ov ? ov.centerText : String(m.phaseState.phaseRemaining);
         if (countdownRef.current.textContent !== nextText) {
           countdownRef.current.textContent = nextText;
         }
       }
       if (subLabelRef.current) {
-        if (subLabelRef.current.textContent !== m.phaseState.label) {
-          subLabelRef.current.textContent = m.phaseState.label;
+        const nextSub = ov?.subLabel ?? m.phaseState.label;
+        if (subLabelRef.current.textContent !== nextSub) {
+          subLabelRef.current.textContent = nextSub;
         }
       }
       if (containerRef.current) {
-        containerRef.current.setAttribute('data-rose-bloom', m.bloom01.toFixed(3));
+        containerRef.current.setAttribute('data-rose-bloom', effectiveBloom.toFixed(3));
       }
 
       if (visualMode === 'sphere') {
-        const b = m.bloom01;
+        const b = effectiveBloom;
 
         if (haloRef.current) {
-          haloRef.current.style.transform = `scale(${m.haloScale.toFixed(4)})`;
+          haloRef.current.style.transform = `scale(${effectiveHaloScale.toFixed(4)})`;
           haloRef.current.style.opacity = (0.76 + b * 0.24).toFixed(3);
         }
         if (rippleRef.current) {
@@ -283,17 +299,18 @@ export const BreathworkVisualizer: React.FC<BreathworkVisualizerProps> = ({
         }
       } else if (visualMode === 'circle') {
         if (circleArcRef.current) {
-          const offset = 352 * (1 - m.phaseState.progress01);
+          const offset = 352 * (1 - effectiveProgress);
           circleArcRef.current.style.strokeDashoffset = offset.toFixed(2);
         }
         if (circleDotRef.current) {
           circleDotRef.current.setAttribute(
             'transform',
-            `rotate(${(m.phaseState.progress01 * 360).toFixed(2)} 70 70)`
+            `rotate(${(effectiveProgress * 360).toFixed(2)} 70 70)`
           );
         }
       } else if (visualMode === 'wave') {
-        const y = 200 - m.waveRisePct * 1.9;
+        const rise = overrideRef.current?.bloom01 !== undefined ? effectiveBloom * 100 : m.waveRisePct;
+        const y = 200 - rise * 1.9;
         const dx = m.waveOffsetPx;
         if (waveFrontRef.current) {
           waveFrontRef.current.setAttribute(
@@ -308,22 +325,24 @@ export const BreathworkVisualizer: React.FC<BreathworkVisualizerProps> = ({
           );
         }
       } else if (visualMode === 'light') {
+        const lanternScale =
+          overrideRef.current?.bloom01 !== undefined ? 0.85 + effectiveBloom * 0.35 : m.scale;
         if (lanternOuterRef.current) {
-          lanternOuterRef.current.style.transform = `scale(${(m.scale * 1.12).toFixed(4)})`;
+          lanternOuterRef.current.style.transform = `scale(${(lanternScale * 1.12).toFixed(4)})`;
         }
         if (lanternInnerRef.current) {
-          lanternInnerRef.current.style.transform = `scale(${m.scale.toFixed(4)})`;
+          lanternInnerRef.current.style.transform = `scale(${lanternScale.toFixed(4)})`;
         }
       } else if (visualMode === 'static') {
         if (staticBarRef.current) {
-          staticBarRef.current.style.width = `${Math.round(m.phaseState.progress01 * 100)}%`;
+          staticBarRef.current.style.width = `${Math.round(effectiveProgress * 100)}%`;
         }
       }
     };
 
     applyFrame(baseElapsed);
 
-    if (!isRunning || visualMode === 'static') {
+    if (!isRunning || visualMode === 'static' || displayOverride) {
       return;
     }
 
@@ -338,7 +357,17 @@ export const BreathworkVisualizer: React.FC<BreathworkVisualizerProps> = ({
     return () => {
       window.cancelAnimationFrame(rafId);
     };
-  }, [pattern, visualMode, isRunning, noHoldMode, resetToken, rosePalette]);
+  }, [
+    pattern,
+    visualMode,
+    isRunning,
+    noHoldMode,
+    resetToken,
+    rosePalette,
+    displayOverride?.centerText,
+    displayOverride?.subLabel,
+    displayOverride?.bloom01,
+  ]);
 
   const tideGradId = `tideGrad-${elementMeta.id}`;
 

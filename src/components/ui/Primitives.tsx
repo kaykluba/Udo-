@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useMobileThumbBarState } from '../../context/MobileThumbBarContext';
 import { ToastMessage } from '../../types/wellness';
 import {
   ZenAlertIcon,
@@ -125,11 +124,16 @@ export const SectionHeading: React.FC<{
   subtitle?: string;
   action?: React.ReactNode;
   onBack?: () => void;
-}> = ({ title, subtitle, action, onBack }) => (
+  hideBackOnMobile?: boolean;
+}> = ({ title, subtitle, action, onBack, hideBackOnMobile = false }) => (
   <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
     <div className="flex items-start gap-2.5 min-w-0">
       {onBack && (
-        <IconButton label="Go back" onClick={onBack} className="-ml-2 mt-1 shrink-0">
+        <IconButton
+          label="Go back"
+          onClick={onBack}
+          className={`-ml-2 mt-1 shrink-0 ${hideBackOnMobile ? 'hidden lg:inline-flex' : ''}`}
+        >
           <ZenChevronLeftIcon className="w-6 h-6" />
         </IconButton>
       )}
@@ -383,27 +387,23 @@ export const LoadingSkeleton: React.FC<{ rows?: number }> = ({ rows = 3 }) => (
 );
 
 export const ToastViewport: React.FC<{ toasts: ToastMessage[] }> = ({ toasts }) => {
-  const thumbBar = useMobileThumbBarState();
-  const hasThumbBar = Boolean(thumbBar?.snapshot);
   return (
     <div
-      className={`fixed ${
-        hasThumbBar ? 'bottom-36' : 'bottom-20'
-      } lg:bottom-6 right-4 left-4 sm:left-auto z-50 flex flex-col gap-2 max-w-sm pointer-events-none`}
+      className="fixed top-1.5 lg:top-5 right-3 left-3 sm:left-auto z-[60] flex flex-col gap-2 max-w-sm pointer-events-none"
       aria-live="polite"
     >
       <AnimatePresence initial={false}>
         {toasts.map((t) => (
           <motion.div
             key={t.id}
-            initial={{ opacity: 0, y: -10, scale: 0.96 }}
+            initial={{ opacity: 0, y: -12, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -8, scale: 0.96 }}
+            exit={{ opacity: 0, y: -10, scale: 0.96 }}
             transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-            className="pointer-events-auto flex items-center gap-2.5 rounded-xl bg-[var(--pc-surface)] text-[var(--pc-charcoal)] border border-[var(--pc-accent)]/40 px-4 py-3 text-sm shadow-xl"
+            className="pointer-events-auto flex items-center gap-2 rounded-xl bg-[var(--pc-surface)] text-[var(--pc-charcoal)] border border-[var(--pc-accent)]/40 px-3.5 py-2.5 text-xs sm:text-sm shadow-lg"
           >
-            <ZenCheckIcon className="w-5 h-5 text-[var(--pc-accent)] shrink-0" />
-            <span>{t.text}</span>
+            <ZenCheckIcon className="w-4 h-4 text-[var(--pc-accent)] shrink-0" />
+            <span className="line-clamp-2 leading-snug">{t.text}</span>
           </motion.div>
         ))}
       </AnimatePresence>

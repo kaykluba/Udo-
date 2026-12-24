@@ -111,38 +111,44 @@ export const ExploreHub: React.FC = () => {
             subtitle="Curated 7-day journeys, breath and yoga programs, nocturnal sleep sanctuaries, and multi-track sound albums."
           />
 
-          {/* Sticky Horizontal Category Tabs + Integrated Search */}
+          {/* Horizontal Category Tabs with right-edge scroll fade + Integrated Search */}
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            <div
-              role="tablist"
-              aria-label="Explore categories"
-              className="flex items-center gap-1 overflow-x-auto pb-1 border-b border-[var(--pc-border)]"
-            >
-              {EXPLORE_TABS.map((tab) => {
-                const active = activeCategory === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    role="tab"
-                    type="button"
-                    aria-selected={active}
-                    onClick={() => setActiveCategory(tab.id)}
-                    className={`relative min-h-[44px] px-4 py-2.5 text-sm font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                      active
-                        ? 'text-[#14261D] dark:text-[#F6F4EE]'
-                        : 'text-[var(--pc-muted)] hover:text-[var(--pc-charcoal)]'
-                    }`}
-                  >
-                    <span>{tab.label}</span>
-                    {active && (
-                      <span
-                        className="absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-[#1B3B2B] dark:bg-[#D4AF37]"
-                        aria-hidden="true"
-                      />
-                    )}
-                  </button>
-                );
-              })}
+            <div className="relative flex-1 min-w-0">
+              <div
+                role="tablist"
+                aria-label="Explore categories"
+                className="flex items-center gap-1 overflow-x-auto pb-1 pr-8 border-b border-[var(--pc-border)]"
+                style={{
+                  maskImage: 'linear-gradient(to right, black 0%, black 86%, transparent 100%)',
+                  WebkitMaskImage: 'linear-gradient(to right, black 0%, black 86%, transparent 100%)',
+                }}
+              >
+                {EXPLORE_TABS.map((tab) => {
+                  const active = activeCategory === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      role="tab"
+                      type="button"
+                      aria-selected={active}
+                      onClick={() => setActiveCategory(tab.id)}
+                      className={`relative min-h-[44px] px-4 py-2.5 text-sm font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                        active
+                          ? 'text-[var(--pc-charcoal)]'
+                          : 'text-[var(--pc-muted)] hover:text-[var(--pc-charcoal)]'
+                      }`}
+                    >
+                      <span>{tab.label}</span>
+                      {active && (
+                        <span
+                          className="absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-[var(--pc-action)] dark:bg-[var(--pc-accent)]"
+                          aria-hidden="true"
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             <div className="relative w-full lg:w-72 shrink-0">
@@ -163,11 +169,11 @@ export const ExploreHub: React.FC = () => {
       {/* 1. Journeys Section */}
       {showJourneys && matchingJourneys.length > 0 && (
         <section className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="font-display text-2xl sm:text-[26px] font-semibold text-[var(--pc-charcoal)]">
+          <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1">
+            <h3 className="font-display text-2xl sm:text-[26px] font-semibold text-[var(--pc-charcoal)] whitespace-nowrap">
               7-Day Guided Journeys
             </h3>
-            <span className="text-xs text-[var(--pc-muted)]">Multi-day sanctuary tracks</span>
+            <span className="text-xs text-[var(--pc-muted)] whitespace-nowrap">Multi-day sanctuary tracks</span>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {matchingJourneys.map((journey) => (
@@ -197,17 +203,17 @@ export const ExploreHub: React.FC = () => {
       {/* 2. Sleep Sanctuary Section */}
       {showSleep && (
         <section className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="font-display text-2xl sm:text-[26px] font-semibold text-[var(--pc-charcoal)] flex items-center gap-2.5">
-              <ZenMoonIcon className="w-6 h-6 text-[#B38B32] dark:text-[#D4AF37]" />
-              Sleep Sanctuary
+          <div className="flex items-center justify-between gap-3">
+            <h3 className="font-display text-2xl sm:text-[26px] font-semibold text-[var(--pc-charcoal)] flex items-center gap-2 whitespace-nowrap min-w-0">
+              <ZenMoonIcon className="w-5 h-5 text-[var(--pc-accent)] shrink-0" />
+              <span className="truncate">Sleep Sanctuary</span>
             </h3>
             <button
               type="button"
               onClick={() => navigate('sleep-home', { tab: 'practice' })}
-              className="inline-flex items-center min-h-[44px] px-2 -mr-2 text-sm font-semibold text-[#1B3B2B] dark:text-[#D4AF37] hover:underline cursor-pointer"
+              className="inline-flex items-center min-h-[44px] px-2 -mr-2 text-sm font-semibold text-[var(--pc-action)] dark:text-[var(--pc-accent)] hover:underline cursor-pointer whitespace-nowrap shrink-0"
             >
-              Open Sleep Studio →
+              Sleep Studio →
             </button>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -240,15 +246,15 @@ export const ExploreHub: React.FC = () => {
       {/* 3. Music & Sounds + Guided Journals */}
       {showSounds && (
         <section className="space-y-5">
-          <div className="flex items-center justify-between">
-            <h3 className="font-display text-2xl sm:text-[26px] font-semibold text-[var(--pc-charcoal)] flex items-center gap-2.5">
-              <ZenBowlIcon className="w-6 h-6 text-[#B38B32] dark:text-[#D4AF37]" />
-              Music, Beat Tapes &amp; Harmonics
+          <div className="flex items-center justify-between gap-3">
+            <h3 className="font-display text-2xl sm:text-[26px] font-semibold text-[var(--pc-charcoal)] flex items-center gap-2 whitespace-nowrap min-w-0">
+              <ZenBowlIcon className="w-5 h-5 text-[var(--pc-accent)] shrink-0" />
+              <span className="truncate">Music &amp; Harmonics</span>
             </h3>
             <button
               type="button"
               onClick={() => navigate('sound-albums', { tab: 'practice' })}
-              className="inline-flex items-center min-h-[44px] px-2 -mr-2 text-sm font-semibold text-[#1B3B2B] dark:text-[#D4AF37] hover:underline cursor-pointer"
+              className="inline-flex items-center min-h-[44px] px-2 -mr-2 text-sm font-semibold text-[var(--pc-action)] dark:text-[var(--pc-accent)] hover:underline cursor-pointer whitespace-nowrap shrink-0"
             >
               All {AUDIO_ALBUMS.length} albums →
             </button>

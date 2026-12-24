@@ -13,33 +13,33 @@ export const ATMOSPHERE_TONES: Record<
 > = {
   emerald: {
     overlayGradient:
-      'from-[#1E1454]/92 via-[#3A2796]/72 to-[#1FA4F5]/22',
+      'from-[#0D2118]/94 via-[#1B3B2B]/74 to-[#2E6150]/20',
     backdropWash:
-      'bg-gradient-to-b from-[#5E4CE6]/16 via-transparent to-transparent dark:from-[#3D2FC4]/42',
+      'bg-gradient-to-b from-[#1B3B2B]/14 via-transparent to-transparent dark:from-[#1B3B2B]/48',
   },
   twilight: {
     overlayGradient:
-      'from-[#0D275C]/92 via-[#154A9E]/72 to-[#22D3EE]/24',
+      'from-[#0A1822]/94 via-[#163447]/74 to-[#407088]/22',
     backdropWash:
-      'bg-gradient-to-b from-[#0EA5E9]/16 via-transparent to-transparent dark:from-[#0B4B8F]/45',
+      'bg-gradient-to-b from-[#1B3A4B]/14 via-transparent to-transparent dark:from-[#102A3A]/48',
   },
   cedar: {
     overlayGradient:
-      'from-[#5C123B]/92 via-[#A62165]/72 to-[#FB923C]/24',
+      'from-[#241A12]/94 via-[#4A3525]/72 to-[#9E7B2B]/22',
     backdropWash:
-      'bg-gradient-to-b from-[#E84A93]/15 via-transparent to-transparent dark:from-[#881337]/42',
+      'bg-gradient-to-b from-[#9E7B2B]/12 via-transparent to-transparent dark:from-[#3D2B1F]/44',
   },
   lotus: {
     overlayGradient:
-      'from-[#31135E]/92 via-[#6D28D9]/72 to-[#EC4899]/24',
+      'from-[#14261D]/94 via-[#2F4F42]/72 to-[#8C6D2E]/22',
     backdropWash:
-      'bg-gradient-to-b from-[#7E3AF2]/16 via-transparent to-transparent dark:from-[#4C1D95]/45',
+      'bg-gradient-to-b from-[#2F4F42]/14 via-transparent to-transparent dark:from-[#1C352A]/46',
   },
   sage: {
     overlayGradient:
-      'from-[#0F3340]/92 via-[#0D7377]/72 to-[#2DD4BF]/22',
+      'from-[#0E2421]/94 via-[#1E4740]/72 to-[#5E9480]/20',
     backdropWash:
-      'bg-gradient-to-b from-[#14B8A6]/15 via-transparent to-transparent dark:from-[#0E7490]/45',
+      'bg-gradient-to-b from-[#2E6150]/14 via-transparent to-transparent dark:from-[#16362E]/46',
   },
 };
 
@@ -111,14 +111,14 @@ export const EditorialPosterCard: React.FC<EditorialPosterCardProps> = ({
         >
           <ZenHeartIcon
             filled={Boolean(isFavorite)}
-            className={`w-5 h-5 ${isFavorite ? 'text-[#FF85B3]' : ''}`}
+            className={`w-5 h-5 ${isFavorite ? 'text-[#D4AF37]' : ''}`}
           />
         </button>
       )}
 
       {/* Editorial Content anchored smoothly at bottom */}
       <div className="relative z-10 p-6 sm:p-8 pt-20 space-y-3 text-white">
-        <div className="text-xs text-[#C7D2FE] font-semibold tracking-wide">{metadata}</div>
+        <div className="text-xs text-[#E8D5A3] font-semibold tracking-wide">{metadata}</div>
 
         <h3 className="font-display text-2xl sm:text-3xl font-semibold leading-tight text-white max-w-xl">
           {title}
@@ -133,7 +133,7 @@ export const EditorialPosterCard: React.FC<EditorialPosterCardProps> = ({
             <button
               type="button"
               onClick={onAction}
-              className="inline-flex items-center gap-2 min-h-[48px] px-6 py-2.5 rounded-full bg-white text-[#16133B] hover:bg-[#EAE7FF] text-sm font-semibold shadow-lg transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-2 min-h-[48px] px-6 py-2.5 rounded-full bg-[#F7F5EF] text-[#14261D] hover:bg-[#E7EBE6] text-sm font-semibold shadow-lg transition-colors cursor-pointer whitespace-nowrap"
             >
               <ZenPlayIcon filled className="w-4 h-4" />
               <span>{actionLabel}</span>

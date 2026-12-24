@@ -186,7 +186,9 @@ export const ImmersiveSessionShell: React.FC<ImmersiveSessionShellProps> = ({
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-full bg-black/28 hover:bg-black/42 border border-white/20 text-sm font-semibold text-white transition-colors cursor-pointer shrink-0"
+          className={`${
+            showBottomBack ? 'hidden lg:inline-flex' : 'inline-flex'
+          } items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-full bg-black/28 hover:bg-black/42 border border-white/20 text-sm font-semibold text-white transition-colors cursor-pointer shrink-0`}
         >
           <ZenChevronLeftIcon className="w-4 h-4" />
           <span>{backLabel}</span>
@@ -239,7 +241,7 @@ export const ImmersiveSessionShell: React.FC<ImmersiveSessionShellProps> = ({
           >
             {bottomControls}
             {showBottomBack && (
-              <div className="w-full max-w-2xl flex items-center justify-center pt-0.5">
+              <div className="lg:hidden w-full max-w-2xl flex items-center justify-center pt-0.5">
                 <button
                   type="button"
                   data-testid="immersive-bottom-back"

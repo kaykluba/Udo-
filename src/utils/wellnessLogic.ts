@@ -117,6 +117,164 @@ export function getBreathingPhaseAtSecond(
   };
 }
 
+export interface BreathingEncouragementStep {
+  windowLabel: string;
+  title: string;
+  description: string;
+}
+
+export interface BreathingEncouragementPlan {
+  headline: string;
+  praise: string;
+  closingNote: string;
+  milestoneBadge: string;
+  spokenClosingCue: string;
+  nextSuggestion: {
+    id: string;
+    title: string;
+    reason: string;
+    durationMinutes: number;
+  };
+  steps: BreathingEncouragementStep[];
+}
+
+export function buildBreathingEncouragementPlan(params: {
+  pattern: BreathingPattern;
+  allPatterns: BreathingPattern[];
+  durationMinutes: number;
+  completedCycles: number;
+  totalBreathingSessions: number;
+  userName?: string;
+  finishedEarly?: boolean;
+}): BreathingEncouragementPlan {
+  const {
+    pattern,
+    allPatterns,
+    durationMinutes,
+    completedCycles,
+    totalBreathingSessions,
+    userName,
+    finishedEarly = false,
+  } = params;
+
+  const trimmedName = (userName || '').trim();
+  const hasPersonalName = trimmedName.length > 0 && trimmedName.toLowerCase() !== 'friend';
+  const firstName = hasPersonalName ? trimmedName.split(/\s+/)[0] : '';
+
+  const safeMinutes = Math.max(1, Math.round(durationMinutes));
+  const safeCycles = Math.max(1, Math.floor(completedCycles));
+  const sessionCount = Math.max(1, Math.floor(totalBreathingSessions));
+
+  const headline = hasPersonalName ? `Well done, ${firstName}!` : 'Well done!';
+
+  const milestoneBadge =
+    sessionCount === 1
+      ? 'First Breath Ritual'
+      : sessionCount < 5
+      ? `Building Rhythm · Session ${sessionCount}`
+      : sessionCount < 15
+      ? `Steady Sanctuary · Session ${sessionCount}`
+      : `Grounded Practice · Session ${sessionCount}`;
+
+  const cyclePhrase = `${safeCycles} ${safeCycles === 1 ? 'cycle' : 'cycles'}`;
+  const minutePhrase = `${safeMinutes} ${safeMinutes === 1 ? 'minute' : 'minutes'}`;
+
+  const praise = finishedEarly
+    ? `Even a brief pause matters. You honored yourself with ${minutePhrase} of ${pattern.title} (${cyclePhrase}). Every single breath you choose slowly builds calm.`
+    : `You stayed present for the full ${minutePhrase} of ${pattern.title}, completing ${cyclePhrase} with care. That kind of quiet consistency is worth celebrating.`;
+
+  const categoryCopy: Record<
+    BreathingPattern['category'],
+    { closing: string; laterTitle: string; laterDesc: string; nowDesc: string }
+  > = {
+    Calm: {
+      closing: 'You do not have to carry the whole day in your shoulders. This softer pace is always one breath away.',
+      laterTitle: 'Take 3 grounding breaths',
+      laterDesc: 'Before your next message or task switch, exhale slowly once to reset your nervous system.',
+      nowDesc: 'Unclench your jaw, drop your shoulders away from your ears, and take one natural unforced breath.',
+    },
+    Focus: {
+      closing: 'Your attention is clearer when you move steadily instead of rushing. Trust this calm momentum.',
+      laterTitle: 'Start one focused block',
+      laterDesc: 'Choose one priority for the next 20 minutes and pause for two slow breaths before checking your phone.',
+      nowDesc: 'Rest your eyes softly on one still point in the room and notice your mind feeling steadier.',
+    },
+    Sleep: {
+      closing: 'Let yourself ease down without forcing sleep. Rest begins the moment your breathing softens.',
+      laterTitle: 'Protect your wind-down cue',
+      laterDesc: 'Dim one light tonight and repeat 4 gentle cycles right after getting into bed.',
+      nowDesc: 'Keep your gaze soft, loosen your hands, and sip a little water if you need it before resting.',
+    },
+    Energy: {
+      closing: 'Steady energy comes from balance, not pressure. Carry this clear rhythm into what comes next.',
+      laterTitle: 'Midday posture & breath check',
+      laterDesc: 'When afternoon energy dips, stand up tall for 60 seconds and take 5 balanced nasal breaths.',
+      nowDesc: 'Roll your shoulders back once, lift your sternum gently, and notice the warmth and clarity in your chest.',
+    },
+    'Craving Relief': {
+      closing: 'Riding out a wave proves your strength is greater than any urge. Be proud of pausing first.',
+      laterTitle: 'Use the 60-second pause',
+      laterDesc: 'If an urge returns later today, tell yourself you will take 3 slow exhales before deciding anything.',
+      nowDesc: 'Place one hand on your chest or belly and acknowledge that you chose care over impulse right now.',
+    },
+  };
+
+  const copy = categoryCopy[pattern.category];
+
+  const fallbackNext = allPatterns.find((p) => p.id !== pattern.id) || pattern;
+  const recommendedByCategory: Record<BreathingPattern['category'], BreathingPattern | undefined> = {
+    Calm: allPatterns.find((p) => p.id !== pattern.id && (p.category === 'Focus' || p.category === 'Calm')),
+    Focus: allPatterns.find((p) => p.id !== pattern.id && (p.category === 'Calm' || p.category === 'Energy')),
+    Sleep: allPatterns.find((p) => p.id !== pattern.id && (p.category === 'Calm' || p.category === 'Sleep')),
+    Energy: allPatterns.find((p) => p.id !== pattern.id && (p.category === 'Focus' || p.category === 'Calm')),
+    'Craving Relief': allPatterns.find((p) => p.id !== pattern.id && p.category === 'Calm'),
+  };
+  const nextPattern = recommendedByCategory[pattern.category] || fallbackNext;
+  const suggestedDuration = Math.max(
+    1,
+    Math.min(10, finishedEarly ? Math.max(1, safeMinutes) : nextPattern.defaultMinutes)
+  );
+  const nextReason =
+    nextPattern.id === pattern.id
+      ? 'Repeat this familiar rhythm tomorrow to reinforce your habit.'
+      : `A gentle ${nextPattern.category.toLowerCase()} rhythm to pair with ${pattern.title}.`;
+
+  const spokenClosingCue = hasPersonalName
+    ? `Well done, ${firstName}. Let your breathing return to its natural rhythm, and take a moment to feel proud of making space for yourself.`
+    : 'Well done. Let your breathing return to its natural rhythm, and take a moment to feel proud of making space for yourself.';
+
+  return {
+    headline,
+    praise,
+    closingNote: copy.closing,
+    milestoneBadge,
+    spokenClosingCue,
+    nextSuggestion: {
+      id: nextPattern.id,
+      title: nextPattern.title,
+      reason: nextReason,
+      durationMinutes: suggestedDuration,
+    },
+    steps: [
+      {
+        windowLabel: 'Right now',
+        title: 'Notice what shifted',
+        description: copy.nowDesc,
+      },
+      {
+        windowLabel: 'Later today',
+        title: copy.laterTitle,
+        description: copy.laterDesc,
+      },
+      {
+        windowLabel: 'Next session',
+        title: `${nextPattern.title} (${suggestedDuration} min)`,
+        description: nextReason,
+      },
+    ],
+  };
+}
+
 export interface DailyRecommendation {
   studio: 'Breathing' | 'Yoga' | 'Meditation' | 'Sound' | 'Sleep' | 'Habit';
   targetId: string;

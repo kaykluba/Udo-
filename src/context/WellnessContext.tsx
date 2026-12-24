@@ -51,6 +51,7 @@ import {
   buildAffirmationSentence,
   DEFAULT_OPEN_SOURCE_DONATION_URL,
   deduplicateBySyncId,
+  evaluateAudioTimerStep,
   evaluateFeatureUnlocks,
   evaluateMilestones,
   evaluateSanctuaryStage,
@@ -546,6 +547,7 @@ export const WellnessProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   });
 
   const audioTickRef = useRef<number | null>(null);
+  const audioFadingPhaseRef = useRef<string | null>(null);
 
   // Query parameter overrides for rapid testing / deep links (?autostart=1, ?admin=1)
   useEffect(() => {
@@ -709,7 +711,7 @@ export const WellnessProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     state.watchedVideoIds,
   ]);
 
-  // Audio countdown interval
+  // Single unified audio countdown interval (coordinates fades, track advances & clean endings)
   useEffect(() => {
     if (audioTickRef.current) {
       window.clearInterval(audioTickRef.current);
@@ -728,27 +730,66 @@ export const WellnessProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     return () => {
       if (audioTickRef.current) {
         window.clearInterval(audioTickRef.current);
+        audioTickRef.current = null;
       }
     };
   }, [audioState.isPlaying, audioState.isPaused, audioState.timerMinutes]);
 
-  // Auto-advance album tracks or stop cleanly when timer hits 0
+  // Unified transition & fade-out evaluator (eliminates dual-timer drift and stale callbacks)
   useEffect(() => {
-    if (!audioState.isPlaying || audioState.isPaused || audioState.timerMinutes <= 0) return;
-    if (audioState.remainingSeconds > 0) return;
+    const album = audioState.activeAlbumId
+      ? AUDIO_ALBUMS.find((a) => a.id === audioState.activeAlbumId)
+      : null;
+    const hasNextTrack =
+      album !== null &&
+      album !== undefined &&
+      getNextAlbumTrackIndex(album, audioState.activeTrackIndex, false) !== null;
+    const phaseKey = `${audioState.activeAlbumId || 'mix'}::${audioState.activeTrackIndex}`;
 
-    if (audioState.activeAlbumId) {
-      const album = AUDIO_ALBUMS.find((a) => a.id === audioState.activeAlbumId);
-      const nextIdx = album ? getNextAlbumTrackIndex(album, audioState.activeTrackIndex, false) : null;
-      if (album && nextIdx !== null) {
+    const step = evaluateAudioTimerStep({
+      isPlaying: audioState.isPlaying,
+      isPaused: audioState.isPaused,
+      timerMinutes: audioState.timerMinutes,
+      remainingSeconds: audioState.remainingSeconds,
+      fadeOut: audioState.fadeOut,
+      hasNextTrack,
+      alreadyFadingCurrentPhase: audioFadingPhaseRef.current === phaseKey,
+    });
+
+    if (step.action === 'begin-fade-end' || step.action === 'begin-fade-track') {
+      audioFadingPhaseRef.current = phaseKey;
+      audioEngine.beginMasterFadeOut(step.fadeDurationSeconds);
+      return;
+    }
+
+    if (step.action === 'advance-track' && album) {
+      audioFadingPhaseRef.current = null;
+      const nextIdx = getNextAlbumTrackIndex(album, audioState.activeTrackIndex, false);
+      if (nextIdx !== null) {
         startAlbumTrack(album.id, nextIdx, { fadeOut: audioState.fadeOut });
         return;
       }
     }
 
-    audioEngine.stopAll();
-    setAudioState((prev) => ({ ...prev, isPlaying: false, isPaused: false, remainingSeconds: 0 }));
-  }, [audioState.remainingSeconds, audioState.isPlaying, audioState.isPaused, audioState.timerMinutes]);
+    if (step.action === 'finish-session') {
+      audioFadingPhaseRef.current = null;
+      audioEngine.fadeOutAndStop(0.25);
+      setAudioState((prev) => ({
+        ...prev,
+        isPlaying: false,
+        isPaused: false,
+        remainingSeconds: 0,
+      }));
+    }
+  }, [
+    audioState.remainingSeconds,
+    audioState.isPlaying,
+    audioState.isPaused,
+    audioState.timerMinutes,
+    audioState.fadeOut,
+    audioState.activeAlbumId,
+    audioState.activeTrackIndex,
+  ]);
 
   const showToast = (text: string, tone: ToastMessage['tone'] = 'calm') => {
     const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -1226,17 +1267,8 @@ export const WellnessProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       masterVolume: state.preferences.audio.defaultVolume,
     });
 
-    const album = activeAlbumId ? AUDIO_ALBUMS.find((a) => a.id === activeAlbumId) : null;
-    const hasFollowingTrack =
-      album !== null &&
-      album !== undefined &&
-      getNextAlbumTrackIndex(album, activeTrackIndex, false) !== null;
-
-    if (timerMins > 0 && fadeOut && !hasFollowingTrack) {
-      audioEngine.scheduleFadeOut(timerMins * 60, () => {
-        setAudioState((prev) => ({ ...prev, isPlaying: false, isPaused: false, remainingSeconds: 0 }));
-      });
-    }
+    audioFadingPhaseRef.current = null;
+    audioEngine.cancelFadeOut();
 
     setAudioState({
       isPlaying: true,
@@ -1359,6 +1391,7 @@ export const WellnessProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const toggleAudioPause = () => {
     if (!audioState.isPlaying) return;
     if (audioState.isPaused) {
+      audioFadingPhaseRef.current = null;
       const pureTone =
         audioState.pureToneId !== 'none'
           ? PURE_TONE_PRESETS.find((t) => t.id === audioState.pureToneId) || null
@@ -1378,13 +1411,15 @@ export const WellnessProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       });
       setAudioState((prev) => ({ ...prev, isPaused: false }));
     } else {
-      audioEngine.stopAll();
+      audioFadingPhaseRef.current = null;
+      audioEngine.fadeOutAndStop(0.18);
       setAudioState((prev) => ({ ...prev, isPaused: true }));
     }
   };
 
   const stopAudio = () => {
-    audioEngine.stopAll();
+    audioFadingPhaseRef.current = null;
+    audioEngine.fadeOutAndStop(0.22);
     setAudioState((prev) => ({ ...prev, isPlaying: false, isPaused: false }));
   };
 
@@ -1398,25 +1433,14 @@ export const WellnessProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   };
 
   const setSleepTimerMinutes = (minutes: number, fadeOut = true) => {
+    audioFadingPhaseRef.current = null;
+    audioEngine.cancelFadeOut();
     setAudioState((prev) => ({
       ...prev,
       timerMinutes: minutes,
       remainingSeconds: minutes * 60,
       fadeOut,
     }));
-    const album = audioState.activeAlbumId
-      ? AUDIO_ALBUMS.find((a) => a.id === audioState.activeAlbumId)
-      : null;
-    const hasFollowingTrack =
-      album !== null &&
-      album !== undefined &&
-      getNextAlbumTrackIndex(album, audioState.activeTrackIndex, false) !== null;
-
-    if (audioState.isPlaying && !audioState.isPaused && minutes > 0 && fadeOut && !hasFollowingTrack) {
-      audioEngine.scheduleFadeOut(minutes * 60, () => {
-        setAudioState((prev) => ({ ...prev, isPlaying: false, isPaused: false, remainingSeconds: 0 }));
-      });
-    }
   };
 
   const setSpatial8DEnabled = (enabled: boolean) => {
