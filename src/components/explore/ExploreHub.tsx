@@ -10,6 +10,8 @@ import {
 } from '../../data/seedCatalog';
 import { useWellness } from '../../context/WellnessContext';
 import { ATMOSPHERE_TONES, EditorialPosterCard, SanctuaryTone } from '../ui/EditorialPrimitives';
+import { SnapCarousel } from '../ui/BalancePrimitives';
+import { RevealGlide } from '../ui/MotionPrimitives';
 import {
   CalmButton,
   PrimaryButton,
@@ -168,6 +170,7 @@ export const ExploreHub: React.FC = () => {
 
       {/* 1. Journeys Section */}
       {showJourneys && matchingJourneys.length > 0 && (
+        <RevealGlide delay={0.04}>
         <section className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1">
             <h3 className="font-display text-2xl sm:text-[26px] font-semibold text-[var(--pc-charcoal)] whitespace-nowrap">
@@ -175,7 +178,12 @@ export const ExploreHub: React.FC = () => {
             </h3>
             <span className="text-xs text-[var(--pc-muted)] whitespace-nowrap">Multi-day sanctuary tracks</span>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          <SnapCarousel
+            ariaLabel="7-Day Guided Journeys"
+            dotAriaPrefix="Journey"
+            slideClassName="w-[84%] sm:w-[68%]"
+            desktopGridClassName="md:grid md:grid-cols-2 lg:grid-cols-3 md:gap-5 md:overflow-visible md:px-0 md:mx-0 md:pb-0"
+          >
             {matchingJourneys.map((journey) => (
               <EditorialPosterCard
                 key={journey.id}
@@ -196,8 +204,9 @@ export const ExploreHub: React.FC = () => {
                 }}
               />
             ))}
-          </div>
+          </SnapCarousel>
         </section>
+        </RevealGlide>
       )}
 
       {/* 2. Sleep Sanctuary Section */}

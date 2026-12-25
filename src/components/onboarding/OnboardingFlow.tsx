@@ -14,6 +14,9 @@ import {
   SurfaceCard,
   ToggleSwitch,
 } from '../ui/Primitives';
+import { UdoLogoMark } from '../ui/UdoLogo';
+import { LegalSummaryModal } from '../profile/WellnessLegalView';
+import { UDO_LEGAL_META } from '../../data/legalDocuments';
 import {
   ZenArrowRightIcon,
   ZenCheckIcon,
@@ -56,6 +59,7 @@ export const OnboardingFlow: React.FC = () => {
   const [reminderTime, setReminderTime] = useState<string>(
     preferences.notifications.reminderTime || '08:30'
   );
+  const [legalModalOpen, setLegalModalOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useLayoutEffect(() => {
@@ -141,9 +145,12 @@ export const OnboardingFlow: React.FC = () => {
 
           <div className="lg:col-span-5 flex flex-col justify-between gap-6 py-1">
             <div>
-              <span className="font-display text-2xl font-semibold text-[var(--pc-action)]">
-                Udo
-              </span>
+              <div className="inline-flex items-center gap-3">
+                <UdoLogoMark size="md" />
+                <span className="font-display text-3xl font-semibold text-[var(--pc-charcoal)] tracking-tight">
+                  Udo
+                </span>
+              </div>
               <h1 className="font-display text-3xl sm:text-4xl font-medium text-[var(--pc-charcoal)] mt-3 leading-tight">
                 Breathe, focus, and journal in seconds.
               </h1>
@@ -203,6 +210,19 @@ export const OnboardingFlow: React.FC = () => {
                     Restore Backup
                   </CalmButton>
                 </div>
+                <p className="text-[11px] text-center text-[var(--pc-muted)] leading-snug pt-0.5">
+                  Personal wellness only — not medical advice.{' '}
+                  <button
+                    type="button"
+                    onClick={() => setLegalModalOpen(true)}
+                    className="underline underline-offset-2 font-medium text-[var(--pc-charcoal)] hover:text-[var(--pc-accent)] cursor-pointer whitespace-nowrap"
+                  >
+                    Terms &amp; Notice
+                  </button>
+                  <span className="block whitespace-nowrap opacity-85 mt-0.5">
+                    © {UDO_LEGAL_META.effectiveYear} {UDO_LEGAL_META.copyrightHolder}
+                  </span>
+                </p>
               </div>
               <input
                 ref={fileInputRef}
@@ -215,6 +235,7 @@ export const OnboardingFlow: React.FC = () => {
             </div>
           </div>
         </div>
+        <LegalSummaryModal open={legalModalOpen} onClose={() => setLegalModalOpen(false)} />
       </div>
     );
   }

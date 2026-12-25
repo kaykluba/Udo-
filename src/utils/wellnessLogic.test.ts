@@ -11,10 +11,18 @@ import {
   calculateProgressSummary,
   calculateWeeklyActivityBars,
   calculateZodiacAndElement,
+  clampTourStepIndex,
+  computeAnimatedCountValue,
   computeBreathVisualIntensity,
   computeBreathingFrameMetrics,
+  computeDirectionalSlideOffsets,
+  computeEaseOutCubic,
   computeGoalProgress,
+  computeNearestCarouselIndex,
+  computeRippleOrigin,
   computeSpatialPosition,
+  computeSpotlightCardPosition,
+  computeTabTransitionDirection,
   countMindfulDays,
   cycleWorldIndex,
   deduplicateBySyncId,
@@ -25,6 +33,7 @@ import {
   evaluateMilestones,
   evaluateSanctuaryStage,
   evaluateVideoUnlocks,
+  filterGlossaryTerms,
   filterJournalEntries,
   findNewlyUnlockedMilestones,
   formatCurrencyValue,
@@ -36,9 +45,11 @@ import {
   getNextAlbumTrackIndex,
   getNextUnlockPreview,
   getSupportTiersForCurrency,
+  getTabIndex,
   normalizeSavedMix,
   parseReminderTimeHHMM,
   pushRecentItem,
+  resolveShouldReduceMotion,
   toggleIdInList,
   validateAccountForm,
   validateAndParseBackupPayload,
@@ -986,6 +997,141 @@ test('buildBreathingEncouragementPlan creates personalized praise, early-finish 
     assert.ok(plan.nextSuggestion.durationMinutes >= 1 && plan.nextSuggestion.durationMinutes <= 10);
   }
 });
+
+test('clampTourStepIndex, filterGlossaryTerms, and computeSpotlightCardPosition handle mobile, desktop, and empty states safely', () => {
+  // Tour step bounds clamping
+  assert.equal(clampTourStepIndex(-3, 7), 0);
+  assert.equal(clampTourStepIndex(0, 7), 0);
+  assert.equal(clampTourStepIndex(3.8, 7), 3);
+  assert.equal(clampTourStepIndex(15, 7), 6);
+  assert.equal(clampTourStepIndex(2, 0), 0);
+
+  // Glossary filtering by query & category
+  const sampleGlossary = [
+    { term: 'Box Breathing', category: 'Wellness', plainMeaning: 'Four equal breathing steps.', whereSeen: 'Breathing Studio' },
+    { term: 'Hz (Hertz)', category: 'Audio', plainMeaning: 'Tone vibration speed per second.', whereSeen: 'Sound Mixer' },
+    { term: 'JSON Backup (.json)', category: 'Privacy & Backups', plainMeaning: 'Portable save file for your vault.', whereSeen: 'Profile' },
+  ];
+  assert.equal(filterGlossaryTerms(sampleGlossary, '').length, 3);
+  assert.equal(filterGlossaryTerms(sampleGlossary, 'hertz')[0]?.term, 'Hz (Hertz)');
+  assert.equal(filterGlossaryTerms(sampleGlossary, '', 'Privacy & Backups').length, 1);
+  assert.equal(filterGlossaryTerms(sampleGlossary, 'portable', 'Audio').length, 0);
+  assert.equal(filterGlossaryTerms(sampleGlossary, 'box', 'ALL').length, 1);
+
+  // Mobile spotlight above floating bottom nav places coaching card cleanly above target
+  const mobileBottom = computeSpotlightCardPosition({
+    target: { top: 768, left: 165, width: 64, height: 60 },
+    viewportWidth: 390,
+    viewportHeight: 844,
+    estimatedCardHeight: 230,
+    bottomSafeOffset: 16,
+    topSafeOffset: 64,
+  });
+  assert.equal(mobileBottom.mode, 'above');
+  assert.ok(mobileBottom.top + 230 <= 768);
+  assert.ok(mobileBottom.left >= 16 && mobileBottom.left + mobileBottom.width <= 374);
+
+  // Mobile top header target places coaching card below target
+  const mobileTop = computeSpotlightCardPosition({
+    target: { top: 8, left: 334, width: 44, height: 44 },
+    viewportWidth: 390,
+    viewportHeight: 844,
+    estimatedCardHeight: 230,
+    bottomSafeOffset: 86,
+    topSafeOffset: 8,
+  });
+  assert.equal(mobileTop.mode, 'below');
+  assert.ok(mobileTop.top >= 52);
+
+  // Desktop sidebar target floats to the right of the sidebar
+  const desktopSidebar = computeSpotlightCardPosition({
+    target: { top: 180, left: 20, width: 216, height: 44 },
+    viewportWidth: 1440,
+    viewportHeight: 900,
+    estimatedCardHeight: 230,
+  });
+  assert.ok(desktopSidebar.left >= 256);
+
+  // Missing target centers gracefully
+  const centered = computeSpotlightCardPosition({
+    target: null,
+    viewportWidth: 390,
+    viewportHeight: 844,
+    estimatedCardHeight: 220,
+  });
+  assert.equal(centered.mode, 'center');
+});
+
+test('computeNearestCarouselIndex clamps scroll positions accurately across slides', () => {
+  assert.equal(computeNearestCarouselIndex(0, 320, 3), 0);
+  assert.equal(computeNearestCarouselIndex(180, 320, 3), 1);
+  assert.equal(computeNearestCarouselIndex(610, 320, 3), 2);
+  assert.equal(computeNearestCarouselIndex(1200, 320, 3), 2);
+  assert.equal(computeNearestCarouselIndex(-40, 320, 3), 0);
+  assert.equal(computeNearestCarouselIndex(200, 0, 3), 0);
+  assert.equal(computeNearestCarouselIndex(200, 320, 1), 0);
+});
+
+test('motion helpers ease counters smoothly, honor reduced motion, and clamp ripple origins', () => {
+  assert.equal(computeEaseOutCubic(-0.5), 0);
+  assert.equal(computeEaseOutCubic(0), 0);
+  assert.ok(computeEaseOutCubic(0.5) > 0.8);
+  assert.equal(computeEaseOutCubic(1.5), 1);
+
+  assert.equal(computeAnimatedCountValue(100, 0, false), 0);
+  assert.ok(computeAnimatedCountValue(100, 0.5, false) > 80);
+  assert.equal(computeAnimatedCountValue(100, 1, false), 100);
+  assert.equal(computeAnimatedCountValue(100, 0.1, true), 100);
+
+  assert.equal(resolveShouldReduceMotion(false, false), false);
+  assert.equal(resolveShouldReduceMotion(true, false), true);
+  assert.equal(resolveShouldReduceMotion(false, true), true);
+  assert.equal(resolveShouldReduceMotion(true, true), true);
+
+  const ripple = computeRippleOrigin(140, 60, { left: 100, top: 40, width: 120, height: 48 });
+  assert.equal(ripple.x, 40);
+  assert.equal(ripple.y, 20);
+  assert.ok(ripple.size >= 120);
+
+  const clampedRipple = computeRippleOrigin(999, -50, { left: 0, top: 0, width: 80, height: 40 });
+  assert.equal(clampedRipple.x, 80);
+  assert.equal(clampedRipple.y, 0);
+});
+
+test('directional tab transition helpers compute signed left/right slides, sub-view depth, and reduced motion', () => {
+  assert.equal(getTabIndex('home'), 0);
+  assert.equal(getTabIndex('practice'), 2);
+  assert.equal(getTabIndex('profile'), 4);
+  assert.equal(getTabIndex('unknown'), -1);
+
+  assert.equal(computeTabTransitionDirection('home', 'practice'), 1);
+  assert.equal(computeTabTransitionDirection('profile', 'explore'), -1);
+  assert.equal(computeTabTransitionDirection('practice', 'practice'), 0);
+  assert.equal(computeTabTransitionDirection('home', 'missing'), 0);
+
+  const mobileRight = computeDirectionalSlideOffsets(1, true, false);
+  assert.equal(mobileRight.enterX, 32);
+  assert.ok(mobileRight.exitX < 0);
+  assert.equal(mobileRight.enterScale, 0.985);
+  assert.equal(mobileRight.headingOffsetX, 14);
+
+  const desktopLeft = computeDirectionalSlideOffsets(-1, false, false);
+  assert.equal(desktopLeft.enterX, -44);
+  assert.ok(desktopLeft.exitX > 0);
+  assert.equal(desktopLeft.headingOffsetX, -18);
+
+  const subView = computeDirectionalSlideOffsets(0, true, false);
+  assert.equal(subView.enterX, 0);
+  assert.ok(subView.enterY > 0);
+
+  const reduced = computeDirectionalSlideOffsets(1, true, true);
+  assert.equal(reduced.enterX, 0);
+  assert.equal(reduced.exitX, 0);
+  assert.equal(reduced.enterY, 0);
+  assert.equal(reduced.enterScale, 1);
+  assert.equal(reduced.headingOffsetX, 0);
+});
+
 
 
 

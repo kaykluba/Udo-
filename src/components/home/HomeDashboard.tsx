@@ -19,6 +19,12 @@ import {
 } from '../../utils/wellnessLogic';
 import { EditorialPosterCard, GradientHeroBanner } from '../ui/EditorialPrimitives';
 import {
+  AnimatedCounter,
+  RevealGlide,
+  RippleLayer,
+  usePressRipple,
+} from '../ui/MotionPrimitives';
+import {
   CalmButton,
   PrimaryButton,
   ResilientImage,
@@ -46,6 +52,36 @@ function getGreeting(): string {
   if (hour < 17) return 'Good afternoon';
   return 'Good evening';
 }
+
+const QuickToolTile: React.FC<{
+  label: string;
+  sub: string;
+  icon: React.ComponentType<{ className?: string }>;
+  onClick: () => void;
+}> = ({ label, sub, icon: Icon, onClick }) => {
+  const { ripples, triggerRipple } = usePressRipple();
+  return (
+    <button
+      type="button"
+      onPointerDown={triggerRipple}
+      onClick={onClick}
+      className="group relative overflow-hidden min-h-[82px] p-3.5 rounded-[20px] border border-[var(--pc-border)]/75 bg-[var(--pc-surface)] shadow-[0_2px_12px_rgba(16,36,26,0.04)] dark:shadow-[0_4px_16px_rgba(0,0,0,0.28)] hover:border-[var(--pc-accent)]/45 hover:-translate-y-0.5 active:scale-[0.975] flex flex-col items-start justify-between gap-2 text-left cursor-pointer transition-all duration-200"
+    >
+      <RippleLayer ripples={ripples} tone="accent" />
+      <span className="relative z-10 w-8 h-8 rounded-full bg-[var(--pc-mist)] flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-110">
+        <Icon className="w-4 h-4 text-[var(--pc-action)] dark:text-[var(--pc-accent)]" />
+      </span>
+      <span className="relative z-10 min-w-0 w-full">
+        <span className="block text-[13px] font-semibold text-[var(--pc-charcoal)] truncate leading-tight">
+          {label}
+        </span>
+        <span className="block text-[11px] text-[var(--pc-muted)] truncate mt-0.5 leading-tight">
+          {sub}
+        </span>
+      </span>
+    </button>
+  );
+};
 
 export const HomeDashboard: React.FC = () => {
   const {
@@ -283,65 +319,79 @@ export const HomeDashboard: React.FC = () => {
 
         <button
           type="button"
+          data-tour-id="home-daily"
           onClick={() => navigate('mood-checkin', { tab: 'home' })}
-          className="w-full min-h-[48px] px-4 py-2.5 rounded-2xl bg-[var(--pc-surface)] border border-[var(--pc-border)] hover:border-[var(--pc-accent)]/50 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer"
+          className="w-full min-h-[56px] px-3.5 py-2.5 rounded-[20px] bg-[var(--pc-surface)] border border-[var(--pc-border)]/75 shadow-[0_2px_12px_rgba(16,36,26,0.045)] dark:shadow-[0_4px_18px_rgba(0,0,0,0.28)] hover:border-[var(--pc-accent)]/45 active:scale-[0.985] flex items-center justify-between gap-3 text-left transition-all cursor-pointer"
         >
-          <span className="text-sm font-medium text-[var(--pc-charcoal)] truncate">
-            {currentMoodObj
-              ? `Feeling ${currentMoodObj.label.toLowerCase()} today`
-              : 'How are you feeling today?'}
+          <span className="flex items-center gap-3 min-w-0">
+            <span className="w-9 h-9 rounded-full bg-[var(--pc-mist)] flex items-center justify-center shrink-0">
+              <ZenDawnStarIcon className="w-4 h-4 text-[var(--pc-accent)]" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-[11px] font-medium text-[var(--pc-muted)] leading-tight">
+                Daily Check-In
+              </span>
+              <span className="block text-sm font-semibold text-[var(--pc-charcoal)] truncate leading-snug">
+                {currentMoodObj
+                  ? `Feeling ${currentMoodObj.label.toLowerCase()} today`
+                  : 'How are you feeling?'}
+              </span>
+            </span>
           </span>
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--pc-accent)] shrink-0 whitespace-nowrap">
-            <span>{currentMoodObj ? 'Update' : 'Check in'}</span>
-            <ZenPlusIcon className="w-4 h-4" />
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--pc-accent)] shrink-0 whitespace-nowrap pr-1">
+            <span>{currentMoodObj ? 'Update' : 'Tap'}</span>
+            <ZenPlusIcon className="w-3.5 h-3.5" />
           </span>
         </button>
       </header>
 
       {/* Primary Daily Focus Poster + Quick 3-Minute Breath & Resume */}
-      <section aria-labelledby="todays-suggestions-heading" className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-        <div className="lg:col-span-8">
-          <h2 id="todays-suggestions-heading" className="sr-only">
-            Today’s Sanctuary Focus
-          </h2>
-          <EditorialPosterCard
-            image={recImage}
-            imageAlt={dailyRec.title}
-            metadata={`${dailyRec.studio} · ${currentMoodObj ? currentMoodObj.label : 'Daily pick'}`}
-            title={dailyRec.title}
-            subtitle={dailyRec.reason}
-            actionLabel={dailyRec.durationLabel}
-            authorLabel="Udo Guide"
-            tone={dailyRec.studio === 'Sleep' ? 'twilight' : 'emerald'}
-            onAction={() => {
-              audioEngine.unlockAudio();
-              handleOpenRecommendation();
-            }}
-            isFavorite={favIds.includes(dailyRec.targetId)}
-            onToggleFavorite={() => toggleFavorite(dailyRec.targetId, dailyRec.title)}
-          />
-        </div>
+      <RevealGlide delay={0.04}>
+        <section aria-labelledby="todays-suggestions-heading" className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+          <div className="lg:col-span-8">
+            <h2 id="todays-suggestions-heading" className="sr-only">
+              Today’s Sanctuary Focus
+            </h2>
+            <EditorialPosterCard
+              image={recImage}
+              imageAlt={dailyRec.title}
+              metadata={`${dailyRec.studio} · ${currentMoodObj ? currentMoodObj.label : 'Daily pick'}`}
+              title={dailyRec.title}
+              subtitle={dailyRec.reason}
+              actionLabel={dailyRec.durationLabel}
+              authorLabel="Udo Guide"
+              tone={dailyRec.studio === 'Sleep' ? 'twilight' : 'emerald'}
+              onAction={() => {
+                audioEngine.unlockAudio();
+                handleOpenRecommendation();
+              }}
+              isFavorite={favIds.includes(dailyRec.targetId)}
+              onToggleFavorite={() => toggleFavorite(dailyRec.targetId, dailyRec.title)}
+            />
+          </div>
 
-        <div className="lg:col-span-4 flex flex-col gap-4">
-          <SurfaceCard
-            elevated
-            className="relative overflow-hidden flex-1 flex flex-col justify-between bg-[var(--pc-mist)]/80"
-          >
-            <SanctuaryAura />
-            <div className="relative z-10">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold uppercase tracking-wider text-[var(--pc-accent)]">
-                  Quick Reset
-                </span>
-                <ZenBreathIcon className="w-5 h-5 text-[var(--pc-action)]" />
+          <div className="lg:col-span-4 flex flex-col gap-4">
+            <SurfaceCard
+              elevated
+              className="relative overflow-hidden flex-1 flex flex-col justify-between bg-[var(--pc-mist)]/80"
+            >
+              <SanctuaryAura />
+              <div className="relative z-10">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-[var(--pc-accent)]">
+                    Quick Reset
+                  </span>
+                  <span className="inline-flex zen-anim-breathe">
+                    <ZenBreathIcon className="w-5 h-5 text-[var(--pc-action)]" />
+                  </span>
+                </div>
+                <h3 className="font-display text-2xl font-semibold leading-snug text-[var(--pc-charcoal)] mt-2">
+                  3-Minute Quick Breath
+                </h3>
+                <p className="text-sm text-[var(--pc-muted)] mt-1.5 leading-relaxed">
+                  Settle your shoulders with a guided chime and 3-second start ritual.
+                </p>
               </div>
-              <h3 className="font-display text-2xl font-semibold leading-snug text-[var(--pc-charcoal)] mt-2">
-                3-Minute Quick Breath
-              </h3>
-              <p className="text-sm text-[var(--pc-muted)] mt-1.5 leading-relaxed">
-                Settle your shoulders with a guided chime and 3-second start ritual.
-              </p>
-            </div>
             <div className="relative z-10 mt-5">
               <PrimaryButton
                 fullWidth
@@ -377,10 +427,11 @@ export const HomeDashboard: React.FC = () => {
           )}
         </div>
       </section>
+      </RevealGlide>
 
       {/* Compact Weekly Journey Peek */}
       <section aria-labelledby="weekly-journey-heading" className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
           <div className="min-w-0">
             <h2
               id="weekly-journey-heading"
@@ -390,17 +441,23 @@ export const HomeDashboard: React.FC = () => {
             </h2>
           </div>
 
-          <div className="flex items-center gap-1 p-1 rounded-xl bg-[var(--pc-mist)] border border-[var(--pc-border)]">
+          <div
+            role="tablist"
+            aria-label="Weekly sanctuary journey"
+            className="grid grid-cols-3 w-full sm:w-auto gap-1 p-1 rounded-xl bg-[var(--pc-mist)] border border-[var(--pc-border)]"
+          >
             {WEEKLY_JOURNEYS.map((j) => {
               const active = j.id === activeJourney.id;
               return (
                 <button
                   key={j.id}
+                  role="tab"
+                  aria-selected={active}
                   type="button"
                   onClick={() => setActiveJourneyId(j.id)}
-                  className={`min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                  className={`min-h-[44px] min-w-0 px-2 sm:px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap truncate transition-colors cursor-pointer ${
                     active
-                      ? 'bg-[var(--pc-action)] text-[var(--pc-action-fg)]'
+                      ? 'bg-[var(--pc-action)] text-[var(--pc-action-fg)] shadow-xs'
                       : 'text-[var(--pc-muted)] hover:text-[var(--pc-charcoal)]'
                   }`}
                 >
@@ -448,9 +505,9 @@ export const HomeDashboard: React.FC = () => {
               className="absolute inset-0 overflow-hidden pointer-events-none"
               style={{
                 maskImage:
-                  'linear-gradient(to right, rgba(0,0,0,0) 0%, rgba(0,0,0,0) 24%, rgba(0,0,0,0.45) 52%, rgba(0,0,0,1) 82%)',
+                  'linear-gradient(to right, rgba(0,0,0,0) 0%, rgba(0,0,0,0) 34%, rgba(0,0,0,0.4) 60%, rgba(0,0,0,1) 88%)',
                 WebkitMaskImage:
-                  'linear-gradient(to right, rgba(0,0,0,0) 0%, rgba(0,0,0,0) 24%, rgba(0,0,0,0.45) 52%, rgba(0,0,0,1) 82%)',
+                  'linear-gradient(to right, rgba(0,0,0,0) 0%, rgba(0,0,0,0) 34%, rgba(0,0,0,0.4) 60%, rgba(0,0,0,1) 88%)',
               }}
             >
               <ResilientImage
@@ -460,7 +517,7 @@ export const HomeDashboard: React.FC = () => {
               />
             </div>
             <div
-              className="absolute inset-0 bg-gradient-to-r from-[var(--pc-surface)] from-25% via-[var(--pc-surface)]/82 via-55% to-transparent pointer-events-none"
+              className="absolute inset-0 bg-gradient-to-r from-[var(--pc-surface)] from-35% via-[var(--pc-surface)]/88 via-64% to-transparent pointer-events-none"
               aria-hidden="true"
             />
             <div className="relative z-10 min-w-0">
@@ -479,66 +536,77 @@ export const HomeDashboard: React.FC = () => {
       </section>
 
       {/* Quiet Reflection Quote */}
+      <RevealGlide delay={0.12}>
       <section
         aria-label="Daily reflection quote"
         className="py-4 px-2 text-center max-w-xl mx-auto space-y-2.5"
       >
-        <ZenDawnStarIcon className="w-5 h-5 text-[var(--pc-accent)] mx-auto" />
+        <span className="inline-flex zen-anim-pulse mx-auto">
+          <ZenDawnStarIcon className="w-5 h-5 text-[var(--pc-accent)]" />
+        </span>
         <blockquote className="font-display text-2xl font-medium text-[var(--pc-charcoal)] leading-snug">
           “{inspiration.quote}”
         </blockquote>
         <p className="text-xs sm:text-sm text-[var(--pc-muted)]">{inspiration.reflection}</p>
       </section>
+      </RevealGlide>
 
-      {/* Quiet Links to Full Tools & Progress */}
-      <footer className="pt-3 border-t border-[var(--pc-border)] space-y-2">
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          <button
-            type="button"
-            onClick={() => navigate('sleep-home', { tab: 'practice' })}
-            className="min-h-[44px] px-3 py-2 rounded-xl border border-[var(--pc-border)] bg-[var(--pc-surface)] hover:border-[var(--pc-accent)]/45 flex items-center justify-center gap-2 text-xs font-medium text-[var(--pc-charcoal)] cursor-pointer transition-colors"
-          >
-            <ZenMoonIcon className="w-4 h-4 text-[var(--pc-accent)] shrink-0" />
-            <span className="truncate">Sleep Sanctuary</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => navigate('sound-mixer', { tab: 'practice' })}
-            className="min-h-[44px] px-3 py-2 rounded-xl border border-[var(--pc-border)] bg-[var(--pc-surface)] hover:border-[var(--pc-accent)]/45 flex items-center justify-center gap-2 text-xs font-medium text-[var(--pc-charcoal)] cursor-pointer transition-colors"
-          >
-            <ZenBowlIcon className="w-4 h-4 text-[var(--pc-accent)] shrink-0" />
-            <span className="truncate">Sound Mixer</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => navigate('goals-home', { tab: 'progress' })}
-            className="min-h-[44px] px-3 py-2 rounded-xl border border-[var(--pc-border)] bg-[var(--pc-surface)] hover:border-[var(--pc-accent)]/45 flex items-center justify-center gap-2 text-xs font-medium text-[var(--pc-charcoal)] cursor-pointer transition-colors"
-          >
-            <ZenTargetIcon className="w-4 h-4 text-[var(--pc-accent)] shrink-0" />
-            <span className="truncate">Personal Goals</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => navigate('videos-library', { tab: 'practice' })}
-            className="min-h-[44px] px-3 py-2 rounded-xl border border-[var(--pc-border)] bg-[var(--pc-surface)] hover:border-[var(--pc-accent)]/45 flex items-center justify-center gap-2 text-xs font-medium text-[var(--pc-charcoal)] cursor-pointer transition-colors"
-          >
-            <ZenVideoIcon className="w-4 h-4 text-[var(--pc-accent)] shrink-0" />
-            <span className="truncate">Guided Videos</span>
-          </button>
+      {/* Native 2x2 Quick Access Tile Grid */}
+      <RevealGlide delay={0.16}>
+      <section aria-label="Quick sanctuary tools" className="space-y-3 pt-1">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          {[
+            {
+              label: 'Sleep Sanctuary',
+              sub: 'Night stories & rain',
+              icon: ZenMoonIcon,
+              onClick: () => navigate('sleep-home', { tab: 'practice' }),
+            },
+            {
+              label: 'Sound Mixer',
+              sub: 'Layer calm audio',
+              icon: ZenBowlIcon,
+              onClick: () => navigate('sound-mixer', { tab: 'practice' }),
+            },
+            {
+              label: 'Personal Goals',
+              sub: 'Track milestones',
+              icon: ZenTargetIcon,
+              onClick: () => navigate('goals-home', { tab: 'progress' }),
+            },
+            {
+              label: 'Guided Videos',
+              sub: 'Visual lessons',
+              icon: ZenVideoIcon,
+              onClick: () => navigate('videos-library', { tab: 'practice' }),
+            },
+          ].map((tile) => (
+            <QuickToolTile
+              key={tile.label}
+              label={tile.label}
+              sub={tile.sub}
+              icon={tile.icon}
+              onClick={tile.onClick}
+            />
+          ))}
         </div>
 
         <button
           type="button"
           onClick={() => navigate('progress-dashboard', { tab: 'progress' })}
-          className="w-full min-h-[44px] flex items-center justify-center gap-1.5 text-xs font-medium text-[var(--pc-muted)] hover:text-[var(--pc-accent)] tabular-nums cursor-pointer transition-colors"
+          className="group w-full min-h-[50px] px-4 rounded-[18px] bg-[var(--pc-mist)]/70 border border-[var(--pc-border)]/70 hover:border-[var(--pc-accent)]/45 active:scale-[0.985] flex items-center justify-between gap-2 text-xs font-semibold text-[var(--pc-charcoal)] tabular-nums cursor-pointer transition-all"
         >
-          <span>
-            {rhythm.currentRhythmDays}-day rhythm · {stage.stageName} · {progress.totalSessions}{' '}
-            sessions
+          <span className="flex items-center gap-2 min-w-0">
+            <span className="w-2 h-2 rounded-full bg-[var(--pc-accent)] shrink-0" aria-hidden="true" />
+            <span className="truncate">
+              <AnimatedCounter value={rhythm.currentRhythmDays} />-day rhythm · {stage.stageName} ·{' '}
+              <AnimatedCounter value={progress.totalSessions} /> sessions
+            </span>
           </span>
-          <ZenChevronRightIcon className="w-4 h-4" />
+          <ZenChevronRightIcon className="w-4 h-4 text-[var(--pc-muted)] shrink-0 transition-transform duration-200 group-hover:translate-x-0.5" />
         </button>
-      </footer>
+      </section>
+      </RevealGlide>
     </div>
   );
 };

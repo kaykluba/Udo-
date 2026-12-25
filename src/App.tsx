@@ -1,8 +1,14 @@
-import React, { useLayoutEffect } from 'react';
+import React, { useEffect, useLayoutEffect, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { WellnessProvider, useWellness } from './context/WellnessContext';
 import { MobileThumbBarProvider } from './context/MobileThumbBarContext';
 import { resetViewportScroll } from './utils/mobileBridge';
+import {
+  computeDirectionalSlideOffsets,
+  computeTabTransitionDirection,
+  TabTransitionDirection,
+} from './utils/wellnessLogic';
+import { CALM_EASE, useIsReducedMotion } from './components/ui/MotionPrimitives';
 import { AppShell } from './components/layout/AppShell';
 import { OnboardingFlow } from './components/onboarding/OnboardingFlow';
 import { HomeDashboard } from './components/home/HomeDashboard';
@@ -25,10 +31,85 @@ import { ToastViewport } from './components/ui/Primitives';
 
 const SanctuaryRouter: React.FC = () => {
   const { profile, preferences, activeTab, view, toasts } = useWellness();
+  const reducedMotion = useIsReducedMotion();
+  const [tabState, setTabState] = useState<{
+    tab: typeof activeTab;
+    view: typeof view;
+    dir: TabTransitionDirection;
+  }>({
+    tab: activeTab,
+    view,
+    dir: 0,
+  });
+  const [isMobile, setIsMobile] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 1024 : true
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onResize = () => setIsMobile(window.innerWidth < 1024);
+    window.addEventListener('resize', onResize, { passive: true });
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  const direction: TabTransitionDirection =
+    tabState.tab !== activeTab
+      ? computeTabTransitionDirection(tabState.tab, activeTab)
+      : tabState.view !== view
+      ? 0
+      : tabState.dir;
+
+  useLayoutEffect(() => {
+    if (tabState.tab !== activeTab || tabState.view !== view) {
+      setTabState({ tab: activeTab, view, dir: direction });
+    }
+  }, [activeTab, view, tabState.tab, tabState.view, direction]);
 
   useLayoutEffect(() => {
     resetViewportScroll();
   }, [view, activeTab, profile.onboarded]);
+
+  const slideOffsets = computeDirectionalSlideOffsets(direction, isMobile, reducedMotion);
+
+  const viewVariants = {
+    enter: (dir: TabTransitionDirection) => {
+      const o = computeDirectionalSlideOffsets(dir, isMobile, reducedMotion);
+      return {
+        opacity: reducedMotion ? 1 : 0,
+        x: o.enterX,
+        y: o.enterY,
+        scale: o.enterScale,
+      };
+    },
+    center: {
+      opacity: 1,
+      x: 0,
+      y: 0,
+      scale: 1,
+      transition: reducedMotion
+        ? { duration: 0 }
+        : {
+            duration: 0.32,
+            ease: CALM_EASE,
+            opacity: { duration: 0.24, ease: CALM_EASE },
+          },
+    },
+    exit: (dir: TabTransitionDirection) => {
+      const o = computeDirectionalSlideOffsets(dir, isMobile, reducedMotion);
+      return {
+        opacity: reducedMotion ? 1 : 0,
+        x: o.exitX,
+        y: o.exitY,
+        scale: reducedMotion ? 1 : 0.992,
+        transition: reducedMotion
+          ? { duration: 0 }
+          : {
+              duration: 0.14,
+              ease: CALM_EASE,
+            },
+      };
+    },
+  };
 
   const renderView = () => {
     if (view === 'dashboard' || view === 'mood-checkin' || view === 'daily-recommendation') {
@@ -92,13 +173,16 @@ const SanctuaryRouter: React.FC = () => {
       ) : (
         <AppShell>
           <ToastViewport toasts={toasts} />
-          <AnimatePresence mode="wait" initial={false} onExitComplete={resetViewportScroll}>
+          <AnimatePresence mode="wait" initial={false} custom={direction} onExitComplete={resetViewportScroll}>
             <motion.div
               key={view}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+              custom={direction}
+              variants={viewVariants}
+              initial="enter"
+              animate="center"
+              exit="exit"
+              data-tab-dir={reducedMotion ? 0 : direction}
+              data-slide-enter-x={slideOffsets.enterX}
               onAnimationStart={resetViewportScroll}
             >
               {renderView()}

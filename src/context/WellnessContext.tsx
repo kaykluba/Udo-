@@ -123,6 +123,8 @@ const DEFAULT_PREFERENCES: UserPreferences = {
   supportPlan: 'none',
   supportAmount: 0,
   supportUrl: DEFAULT_OPEN_SOURCE_DONATION_URL,
+  tourCompleted: false,
+  tourDismissed: false,
 };
 
 export interface AudioPlayerState {
@@ -376,10 +378,16 @@ interface WellnessContextValue {
   adminUsers: AdminManagedUser[];
   auditLogs: AuditLogEntry[];
   adminError: string | null;
+  tourOpen: boolean;
+  tourStepIndex: number;
 
   setActiveTab: (tab: PrimaryTab) => void;
   navigate: (nextView: StudioView, opts?: { tab?: PrimaryTab; id?: string }) => void;
   goBack: () => void;
+  startWalkthrough: (fromHome?: boolean) => void;
+  setTourStepIndex: (index: number) => void;
+  completeWalkthrough: (openHelpAfter?: boolean) => void;
+  skipWalkthrough: () => void;
   completeOnboarding: (updates: {
     profile?: Partial<UserProfile>;
     preferences?: Partial<UserPreferences>;
@@ -523,6 +531,8 @@ export const WellnessProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [lastCompletedSummary, setLastCompletedSummary] =
     useState<WellnessContextValue['lastCompletedSummary']>(null);
   const [adminError, setAdminError] = useState<string | null>(null);
+  const [tourOpen, setTourOpen] = useState(false);
+  const [tourStepIndex, setTourStepIndex] = useState(0);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   const [audioState, setAudioState] = useState<AudioPlayerState>({
@@ -847,10 +857,56 @@ export const WellnessProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     resetViewportScroll();
   };
 
+  const startWalkthrough = (fromHome = true) => {
+    if (fromHome) {
+      setActiveTabState('home');
+      setView('dashboard');
+      resetViewportScroll();
+    }
+    setTourStepIndex(0);
+    setTourOpen(true);
+  };
+
+  const completeWalkthrough = (openHelpAfter = false) => {
+    const nowIso = new Date().toISOString();
+    setTourOpen(false);
+    setTourStepIndex(0);
+    setState((prev) => ({
+      ...prev,
+      preferences: {
+        ...prev.preferences,
+        tourCompleted: true,
+        tourCompletedAt: nowIso,
+      },
+    }));
+    if (openHelpAfter) {
+      setActiveTabState('profile');
+      setView('profile-help');
+      resetViewportScroll();
+    } else {
+      showToast('Tour complete — replay anytime from Profile.', 'success');
+    }
+  };
+
+  const skipWalkthrough = () => {
+    setTourOpen(false);
+    setTourStepIndex(0);
+    setState((prev) => ({
+      ...prev,
+      preferences: {
+        ...prev.preferences,
+        tourDismissed: true,
+      },
+    }));
+  };
+
   const completeOnboarding = (updates: {
     profile?: Partial<UserProfile>;
     preferences?: Partial<UserPreferences>;
   }) => {
+    const shouldAutoTour =
+      !(updates.preferences?.tourCompleted ?? state.preferences.tourCompleted) &&
+      !(updates.preferences?.tourDismissed ?? state.preferences.tourDismissed);
     setState((prev) => ({
       ...prev,
       profile: { ...prev.profile, ...(updates.profile || {}), onboarded: true },
@@ -859,7 +915,12 @@ export const WellnessProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     setActiveTabState('home');
     setView('dashboard');
     resetViewportScroll();
-    showToast('Welcome to your sanctuary.', 'success');
+    if (shouldAutoTour) {
+      setTourStepIndex(0);
+      setTourOpen(true);
+    } else {
+      showToast('Welcome to your sanctuary.', 'success');
+    }
   };
 
   const signOutToWelcome = () => {
@@ -1739,10 +1800,16 @@ export const WellnessProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       adminUsers: state.adminUsers,
       auditLogs: state.auditLogs,
       adminError,
+      tourOpen,
+      tourStepIndex,
 
       setActiveTab,
       navigate,
       goBack,
+      startWalkthrough,
+      setTourStepIndex,
+      completeWalkthrough,
+      skipWalkthrough,
       completeOnboarding,
       signOutToWelcome,
       updateProfile,
@@ -1826,6 +1893,8 @@ export const WellnessProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       audioState,
       toasts,
       adminError,
+      tourOpen,
+      tourStepIndex,
     ]
   );
 

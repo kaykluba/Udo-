@@ -737,21 +737,21 @@ export const ELEMENTAL_THEME_META: Record<ElementTheme, ElementalThemeMeta> = {
   earth: {
     id: 'earth',
     name: 'Earth',
-    sanctuaryTitle: 'Electric Violet',
-    subtitle: 'Luminous periwinkle canvas, iris violet, and vivid magenta',
+    sanctuaryTitle: 'Botanical Emerald',
+    subtitle: 'Sunlit alabaster paper, deep botanical green, and antique gold',
     signs: 'Taurus · Virgo · Capricorn',
-    darkSwatch: '#11102A',
-    darkAccent: '#B8A9FF',
-    lightSwatch: '#F4F3FF',
-    lightAccent: '#5E4CE6',
-    petalPrimary: '#8B7CF8',
-    petalSecondary: '#38BDF8',
-    petalDeep: '#32258F',
-    coreFrom: '#7C6DF7',
-    coreVia: '#5E4CE6',
-    coreTo: '#1A1648',
-    haloTint: 'rgba(94, 76, 230, 0.24)',
-    goldTint: 'rgba(232, 74, 147, 0.18)',
+    darkSwatch: '#111613',
+    darkAccent: '#D4AF37',
+    lightSwatch: '#FBFBF9',
+    lightAccent: '#1B3B2B',
+    petalPrimary: '#2D5A43',
+    petalSecondary: '#9E7B2B',
+    petalDeep: '#12281D',
+    coreFrom: '#3B7255',
+    coreVia: '#1B3B2B',
+    coreTo: '#0D1C14',
+    haloTint: 'rgba(27, 59, 43, 0.22)',
+    goldTint: 'rgba(212, 175, 55, 0.18)',
   },
   water: {
     id: 'water',
@@ -2275,6 +2275,262 @@ export function validateAndParseBackupPayload(rawJson: string): {
     return { valid: false, error: 'Could not read backup file. Ensure it is a valid Udo JSON export.' };
   }
 }
+
+export function clampTourStepIndex(index: number, totalSteps: number): number {
+  if (totalSteps <= 0) return 0;
+  return Math.max(0, Math.min(totalSteps - 1, Math.floor(index)));
+}
+
+export interface GlossarySearchableItem {
+  term: string;
+  category: string;
+  plainMeaning: string;
+  whereSeen: string;
+}
+
+export function filterGlossaryTerms<T extends GlossarySearchableItem>(
+  terms: T[],
+  query: string,
+  category: string = 'All'
+): T[] {
+  const normalizedCategory = category.trim().toLowerCase();
+  const normalizedQuery = query.trim().toLowerCase();
+
+  return terms.filter((entry) => {
+    const matchesCategory =
+      !normalizedCategory ||
+      normalizedCategory === 'all' ||
+      entry.category.toLowerCase() === normalizedCategory;
+    if (!matchesCategory) return false;
+    if (!normalizedQuery) return true;
+    return (
+      entry.term.toLowerCase().includes(normalizedQuery) ||
+      entry.plainMeaning.toLowerCase().includes(normalizedQuery) ||
+      entry.whereSeen.toLowerCase().includes(normalizedQuery) ||
+      entry.category.toLowerCase().includes(normalizedQuery)
+    );
+  });
+}
+
+export interface SpotlightRectInput {
+  top: number;
+  left: number;
+  width: number;
+  height: number;
+}
+
+export interface SpotlightCardPlacement {
+  mode: 'above' | 'below' | 'center';
+  top: number;
+  left: number;
+  width: number;
+}
+
+export function computeSpotlightCardPosition(params: {
+  target: SpotlightRectInput | null;
+  viewportWidth: number;
+  viewportHeight: number;
+  estimatedCardHeight?: number;
+  bottomSafeOffset?: number;
+  topSafeOffset?: number;
+  margin?: number;
+}): SpotlightCardPlacement {
+  const margin = params.margin ?? 16;
+  const cardHeight = params.estimatedCardHeight ?? 232;
+  const maxCardWidth = Math.min(392, Math.max(260, params.viewportWidth - margin * 2));
+  const centeredLeft = Math.round((params.viewportWidth - maxCardWidth) / 2);
+
+  if (!params.target || params.target.width <= 0 || params.target.height <= 0) {
+    return {
+      mode: 'center',
+      top: Math.max(margin, Math.round((params.viewportHeight - cardHeight) / 2)),
+      left: centeredLeft,
+      width: maxCardWidth,
+    };
+  }
+
+  const topSafe = params.topSafeOffset ?? margin;
+  const bottomSafe = params.bottomSafeOffset ?? margin;
+  const spaceAbove = params.target.top - topSafe - 14;
+  const spaceBelow =
+    params.viewportHeight - bottomSafe - (params.target.top + params.target.height) - 14;
+
+  // Prefer horizontal alignment near target on wide screens, centered on mobile
+  const isWide = params.viewportWidth >= 1024;
+  let left = centeredLeft;
+  if (isWide) {
+    const targetRight = params.target.left + params.target.width;
+    if (params.target.left < params.viewportWidth * 0.3 && targetRight + 24 + maxCardWidth <= params.viewportWidth - margin) {
+      // Desktop sidebar item: float right next to it
+      left = Math.round(targetRight + 24);
+      const alignedTop = Math.max(
+        topSafe,
+        Math.min(
+          params.viewportHeight - bottomSafe - cardHeight,
+          Math.round(params.target.top - 12)
+        )
+      );
+      return { mode: 'below', top: alignedTop, left, width: maxCardWidth };
+    }
+    left = Math.max(
+      margin,
+      Math.min(params.viewportWidth - maxCardWidth - margin, Math.round(params.target.left))
+    );
+  }
+
+  if (spaceBelow >= cardHeight || (spaceBelow >= spaceAbove && spaceBelow >= 170)) {
+    const rawTop = params.target.top + params.target.height + 14;
+    const clampedTop = Math.max(
+      topSafe,
+      Math.min(params.viewportHeight - bottomSafe - cardHeight, Math.round(rawTop))
+    );
+    return { mode: 'below', top: clampedTop, left, width: maxCardWidth };
+  }
+
+  if (spaceAbove >= 160) {
+    const rawTop = params.target.top - 14 - cardHeight;
+    const clampedTop = Math.max(
+      topSafe,
+      Math.min(params.viewportHeight - bottomSafe - cardHeight, Math.round(rawTop))
+    );
+    return { mode: 'above', top: clampedTop, left, width: maxCardWidth };
+  }
+
+  return {
+    mode: 'center',
+    top: Math.max(topSafe, Math.round((params.viewportHeight - cardHeight) / 2)),
+    left: centeredLeft,
+    width: maxCardWidth,
+  };
+}
+
+/**
+ * Computes the nearest clamped carousel slide index given a horizontal scroll offset and slide stride.
+ */
+export function computeNearestCarouselIndex(
+  scrollLeft: number,
+  slideStride: number,
+  totalSlides: number
+): number {
+  if (!Number.isFinite(totalSlides) || totalSlides <= 1) return 0;
+  if (!Number.isFinite(slideStride) || slideStride <= 0) return 0;
+  const safeScroll = Number.isFinite(scrollLeft) ? Math.max(0, scrollLeft) : 0;
+  const rawIndex = Math.round(safeScroll / slideStride);
+  return Math.max(0, Math.min(totalSlides - 1, rawIndex));
+}
+
+/**
+ * Calm cubic ease-out curve clamped strictly to [0, 1].
+ */
+export function computeEaseOutCubic(progress: number): number {
+  if (!Number.isFinite(progress)) return 0;
+  const t = Math.max(0, Math.min(1, progress));
+  return 1 - Math.pow(1 - t, 3);
+}
+
+/**
+ * Resolves an animated integer counter value for a normalized progress [0, 1],
+ * immediately snapping to the target when reduced motion is enabled or complete.
+ */
+export function computeAnimatedCountValue(
+  target: number,
+  progress: number,
+  reducedMotion = false
+): number {
+  const safeTarget = Number.isFinite(target) ? Math.round(target) : 0;
+  if (reducedMotion || !Number.isFinite(progress) || progress >= 1) {
+    return safeTarget;
+  }
+  if (progress <= 0) return 0;
+  return Math.round(safeTarget * computeEaseOutCubic(progress));
+}
+
+/**
+ * Combines the user's in-app accessibility toggle with the OS prefers-reduced-motion setting.
+ */
+export function resolveShouldReduceMotion(
+  inAppReducedMotion: boolean,
+  systemReducedMotion: boolean
+): boolean {
+  return Boolean(inAppReducedMotion || systemReducedMotion);
+}
+
+/**
+ * Computes safe coordinates and diameter for a subtle tactile press ripple inside an element rect.
+ */
+export function computeRippleOrigin(
+  clientX: number,
+  clientY: number,
+  rect: { left: number; top: number; width: number; height: number }
+): { x: number; y: number; size: number } {
+  const w = Math.max(1, Number.isFinite(rect.width) ? rect.width : 1);
+  const h = Math.max(1, Number.isFinite(rect.height) ? rect.height : 1);
+  const rawX = Number.isFinite(clientX) ? clientX - rect.left : w / 2;
+  const rawY = Number.isFinite(clientY) ? clientY - rect.top : h / 2;
+  const x = Math.max(0, Math.min(w, rawX));
+  const y = Math.max(0, Math.min(h, rawY));
+  const size = Math.round(Math.max(w, h) * 1.45);
+  return { x, y, size };
+}
+
+export const PRIMARY_TAB_ORDER = ['home', 'explore', 'practice', 'progress', 'profile'] as const;
+export type TabTransitionDirection = -1 | 0 | 1;
+
+/**
+ * Returns the 0-based spatial position of a primary tab, or -1 if unknown.
+ */
+export function getTabIndex(tab: string): number {
+  return (PRIMARY_TAB_ORDER as readonly string[]).indexOf(tab);
+}
+
+/**
+ * Computes signed navigation direction between two primary tabs:
+ * +1 moving right, -1 moving left, 0 staying within the same tab (sub-view drill-down).
+ */
+export function computeTabTransitionDirection(
+  prevTab: string,
+  nextTab: string
+): TabTransitionDirection {
+  const prevIdx = getTabIndex(prevTab);
+  const nextIdx = getTabIndex(nextTab);
+  if (prevIdx < 0 || nextIdx < 0 || prevIdx === nextIdx) return 0;
+  return nextIdx > prevIdx ? 1 : -1;
+}
+
+/**
+ * Resolves compositor-only horizontal/vertical offsets and subtle scale settle
+ * for directional tab transitions while snapping cleanly under Reduced Motion.
+ */
+export function computeDirectionalSlideOffsets(
+  direction: TabTransitionDirection,
+  isMobile: boolean,
+  reducedMotion = false
+): {
+  enterX: number;
+  exitX: number;
+  enterY: number;
+  exitY: number;
+  enterScale: number;
+  headingOffsetX: number;
+} {
+  if (reducedMotion) {
+    return { enterX: 0, exitX: 0, enterY: 0, exitY: 0, enterScale: 1, headingOffsetX: 0 };
+  }
+  if (direction === 0) {
+    return { enterX: 0, exitX: 0, enterY: 10, exitY: -6, enterScale: 0.992, headingOffsetX: 0 };
+  }
+  const distance = isMobile ? 32 : 44;
+  const headingDistance = isMobile ? 14 : 18;
+  return {
+    enterX: direction * distance,
+    exitX: direction * -Math.round(distance * 0.72),
+    enterY: 0,
+    exitY: 0,
+    enterScale: 0.985,
+    headingOffsetX: direction * headingDistance,
+  };
+}
+
 
 
 

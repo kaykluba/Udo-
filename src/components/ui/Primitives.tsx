@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ToastMessage } from '../../types/wellness';
+import { RippleLayer, usePressRipple } from './MotionPrimitives';
 import {
   ZenAlertIcon,
   ZenCheckIcon,
@@ -15,38 +16,55 @@ export const PrimaryButton: React.FC<
     loading?: boolean;
     fullWidth?: boolean;
   }
-> = ({ children, loading, fullWidth, disabled, className = '', ...props }) => (
-  <button
-    type={props.type || 'button'}
-    disabled={disabled || loading}
-    className={`inline-flex items-center justify-center gap-2.5 min-h-[50px] px-6 py-3 rounded-2xl font-semibold text-base tracking-[-0.01em] transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer
-      bg-[var(--pc-action)] text-[var(--pc-action-fg)] shadow-md shadow-black/15 dark:shadow-black/40
-      hover:bg-[var(--pc-action-hover)] hover:-translate-y-0.5 hover:shadow-lg active:translate-y-0 active:scale-[0.98]
-      disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:shadow-none
-      focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--pc-accent)]
-      ${fullWidth ? 'w-full' : ''} ${className}`}
-    {...props}
-  >
-    {loading && <ZenSpinnerIcon className="w-5 h-5 shrink-0" />}
-    {children}
-  </button>
-);
+> = ({ children, loading, fullWidth, disabled, className = '', onPointerDown, ...props }) => {
+  const { ripples, triggerRipple } = usePressRipple();
+  return (
+    <button
+      type={props.type || 'button'}
+      disabled={disabled || loading}
+      onPointerDown={(e) => {
+        if (!disabled && !loading) triggerRipple(e);
+        onPointerDown?.(e);
+      }}
+      className={`relative overflow-hidden inline-flex items-center justify-center gap-2.5 min-h-[50px] px-6 py-3 rounded-2xl font-semibold text-base tracking-[-0.01em] transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer
+        bg-[var(--pc-action)] text-[var(--pc-action-fg)] shadow-md shadow-black/15 dark:shadow-black/40
+        hover:bg-[var(--pc-action-hover)] hover:-translate-y-0.5 hover:shadow-lg active:translate-y-0 active:scale-[0.98]
+        disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:shadow-none
+        focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--pc-accent)]
+        ${fullWidth ? 'w-full' : ''} ${className}`}
+      {...props}
+    >
+      <RippleLayer ripples={ripples} tone="light" />
+      {loading && <ZenSpinnerIcon className="relative z-10 w-5 h-5 shrink-0" />}
+      <span className="relative z-10 inline-flex items-center justify-center gap-2.5">{children}</span>
+    </button>
+  );
+};
 
 export const SecondaryButton: React.FC<
   React.ButtonHTMLAttributes<HTMLButtonElement> & { fullWidth?: boolean }
-> = ({ children, fullWidth, className = '', ...props }) => (
-  <button
-    type={props.type || 'button'}
-    className={`inline-flex items-center justify-center gap-2 min-h-[48px] px-4.5 py-2.5 rounded-xl font-semibold text-sm transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer
-      bg-[var(--pc-mist)] text-[var(--pc-charcoal)] border-[1.5px] border-[var(--pc-accent)]/35 hover:bg-[var(--pc-hover)] hover:border-[var(--pc-accent)]/60 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98]
-      disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:translate-y-0
-      focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--pc-accent)]
-      ${fullWidth ? 'w-full' : ''} ${className}`}
-    {...props}
-  >
-    {children}
-  </button>
-);
+> = ({ children, fullWidth, className = '', onPointerDown, disabled, ...props }) => {
+  const { ripples, triggerRipple } = usePressRipple();
+  return (
+    <button
+      type={props.type || 'button'}
+      disabled={disabled}
+      onPointerDown={(e) => {
+        if (!disabled) triggerRipple(e);
+        onPointerDown?.(e);
+      }}
+      className={`relative overflow-hidden inline-flex items-center justify-center gap-2 min-h-[48px] px-4.5 py-2.5 rounded-xl font-semibold text-sm transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer
+        bg-[var(--pc-mist)] text-[var(--pc-charcoal)] border-[1.5px] border-[var(--pc-accent)]/35 hover:bg-[var(--pc-hover)] hover:border-[var(--pc-accent)]/60 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98]
+        disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:translate-y-0
+        focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--pc-accent)]
+        ${fullWidth ? 'w-full' : ''} ${className}`}
+      {...props}
+    >
+      <RippleLayer ripples={ripples} tone="accent" />
+      <span className="relative z-10 inline-flex items-center justify-center gap-2">{children}</span>
+    </button>
+  );
+};
 
 export const CalmButton: React.FC<
   React.ButtonHTMLAttributes<HTMLButtonElement> & { fullWidth?: boolean }
@@ -93,13 +111,13 @@ export const SurfaceCard: React.FC<{
   const padMap = { none: '', sm: 'p-4', md: 'p-5 sm:p-6', lg: 'p-6 sm:p-8' };
   return (
     <div
-      className={`rounded-2xl bg-[var(--pc-surface)] border transition-all duration-200 ${
+      className={`rounded-[22px] bg-[var(--pc-surface)] border transition-all duration-200 ${
         elevated
-          ? 'border-[var(--pc-accent)]/35 shadow-md shadow-black/5 dark:shadow-black/30'
-          : 'border-[var(--pc-border)]'
+          ? 'border-[var(--pc-accent)]/28 shadow-[0_6px_24px_rgba(16,36,26,0.08)] dark:shadow-[0_10px_28px_rgba(0,0,0,0.42)]'
+          : 'border-[var(--pc-border)]/75 shadow-[0_2px_12px_rgba(16,36,26,0.045)] dark:shadow-[0_4px_18px_rgba(0,0,0,0.28)]'
       } ${
         interactive
-          ? 'hover:-translate-y-0.5 hover:border-[var(--pc-accent)]/50 hover:shadow-lg hover:shadow-black/5 dark:hover:shadow-black/25'
+          ? 'hover:-translate-y-0.5 hover:border-[var(--pc-accent)]/45 hover:shadow-[0_8px_24px_rgba(16,36,26,0.09)] active:scale-[0.985]'
           : ''
       } ${padMap[padding]} ${className}`}
     >
@@ -389,21 +407,21 @@ export const LoadingSkeleton: React.FC<{ rows?: number }> = ({ rows = 3 }) => (
 export const ToastViewport: React.FC<{ toasts: ToastMessage[] }> = ({ toasts }) => {
   return (
     <div
-      className="fixed top-1.5 lg:top-5 right-3 left-3 sm:left-auto z-[60] flex flex-col gap-2 max-w-sm pointer-events-none"
+      className="fixed bottom-[calc(5.65rem+env(safe-area-inset-bottom))] lg:bottom-auto lg:top-5 inset-x-4 lg:inset-x-auto lg:right-5 z-[60] flex flex-col items-center lg:items-end gap-2 pointer-events-none"
       aria-live="polite"
     >
       <AnimatePresence initial={false}>
         {toasts.map((t) => (
           <motion.div
             key={t.id}
-            initial={{ opacity: 0, y: -12, scale: 0.96 }}
+            initial={{ opacity: 0, y: 12, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -10, scale: 0.96 }}
-            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-            className="pointer-events-auto flex items-center gap-2 rounded-xl bg-[var(--pc-surface)] text-[var(--pc-charcoal)] border border-[var(--pc-accent)]/40 px-3.5 py-2.5 text-xs sm:text-sm shadow-lg"
+            exit={{ opacity: 0, y: 8, scale: 0.96 }}
+            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+            className="pointer-events-auto max-w-sm inline-flex items-center gap-2 rounded-full bg-[#14261D]/95 dark:bg-[#1B3328]/95 backdrop-blur-md text-[#F7F5EF] border border-[#D4AF37]/30 px-4 py-2 text-xs sm:text-sm font-medium shadow-[0_8px_28px_rgba(8,20,14,0.28)]"
           >
-            <ZenCheckIcon className="w-4 h-4 text-[var(--pc-accent)] shrink-0" />
-            <span className="line-clamp-2 leading-snug">{t.text}</span>
+            <ZenCheckIcon className="w-4 h-4 text-[#D4AF37] shrink-0" />
+            <span className="truncate">{t.text}</span>
           </motion.div>
         ))}
       </AnimatePresence>

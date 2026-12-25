@@ -9,6 +9,9 @@ import {
 } from '../../data/seedCatalog';
 import { useWellness } from '../../context/WellnessContext';
 import { useMobileThumbBar } from '../../context/MobileThumbBarContext';
+import { LEGAL_TABS, LegalSectionId, UDO_LEGAL_META } from '../../data/legalDocuments';
+import { WellnessLegalView } from './WellnessLegalView';
+import { HelpGuideView } from './HelpGuideView';
 import {
   CurrencyCode,
   ElementTheme,
@@ -31,6 +34,8 @@ import {
   VOICE_NARRATOR_CATALOG,
 } from '../../utils/wellnessLogic';
 import { MoodAuraMedallion } from '../ui/EditorialPrimitives';
+import { CollapsibleSection } from '../ui/BalancePrimitives';
+import { RevealGlide } from '../ui/MotionPrimitives';
 import { PWAInstallButton } from '../ui/PWAInstallBanner';
 import {
   CalmButton,
@@ -47,6 +52,7 @@ import {
   ZenAccessibilityIcon,
   ZenArrowRightIcon,
   ZenBellIcon,
+  ZenBookIcon,
   ZenBookmarkIcon,
   ZenBowlIcon,
   ZenCheckIcon,
@@ -62,6 +68,7 @@ import {
   ZenPlayIcon,
   ZenRotateBackIcon,
   ZenSaveIcon,
+  ZenScrollIcon,
   ZenShareIcon,
   ZenShieldCheckIcon,
   ZenShieldIcon,
@@ -99,6 +106,7 @@ export const ProfileSettings: React.FC = () => {
     importUserData,
     resetAllData,
     signOutToWelcome,
+    startWalkthrough,
     showToast,
   } = useWellness();
 
@@ -117,6 +125,7 @@ export const ProfileSettings: React.FC = () => {
   );
   const [donationUrlError, setDonationUrlError] = useState<string | null>(null);
   const [restoreStatus, setRestoreStatus] = useState<{ ok: boolean; message: string } | null>(null);
+  const [legalSection, setLegalSection] = useState<LegalSectionId>('wellness');
   const backupFileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -163,6 +172,39 @@ export const ProfileSettings: React.FC = () => {
             onClick: () => showToast('Preferences saved.', 'success'),
           },
         }
+      : view === 'profile-help'
+        ? {
+            back: { label: 'Back', onClick: () => navigate('profile-home', { tab: 'profile' }) },
+            primary: {
+              label: 'Replay Tour',
+              icon: <ZenPlayIcon filled className="w-4 h-4" />,
+              onClick: () => startWalkthrough(true),
+            },
+          }
+      : view === 'profile-legal'
+        ? (() => {
+            const tabOrder: LegalSectionId[] = ['wellness', 'terms', 'privacy', 'copyright'];
+            const idx = tabOrder.indexOf(legalSection);
+            const nextSection = idx >= 0 && idx < tabOrder.length - 1 ? tabOrder[idx + 1] : null;
+            const nextTabMeta = nextSection ? LEGAL_TABS.find((t) => t.id === nextSection) : null;
+            return {
+              back: { label: 'Back', onClick: () => navigate('profile-home', { tab: 'profile' }) },
+              primary: nextTabMeta
+                ? {
+                    label: `Next: ${nextTabMeta.shortLabel}`,
+                    icon: <ZenArrowRightIcon className="w-4 h-4" />,
+                    onClick: () => {
+                      setLegalSection(nextTabMeta.id);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    },
+                  }
+                : {
+                    label: 'Done',
+                    icon: <ZenCheckIcon className="w-4 h-4" />,
+                    onClick: () => navigate('profile-home', { tab: 'profile' }),
+                  },
+            };
+          })()
       : view === 'profile-audio' ||
           view === 'profile-notifications' ||
           view === 'profile-accessibility' ||
@@ -914,6 +956,22 @@ export const ProfileSettings: React.FC = () => {
     );
   }
 
+  // Screen 58 — Beginner Help Guide, Navigation Map, SOPs, Glossary & Replayable App Tour
+  if (view === 'profile-help') {
+    return <HelpGuideView onBack={() => navigate('profile-home', { tab: 'profile' })} />;
+  }
+
+  // Screen 57 — Wellness Notice, Terms & Conditions, Privacy Policy & Copyright
+  if (view === 'profile-legal') {
+    return (
+      <WellnessLegalView
+        initialSection={legalSection}
+        onSectionChange={setLegalSection}
+        onBack={() => navigate('profile-home', { tab: 'profile' })}
+      />
+    );
+  }
+
   // Screen 56 — Open-Source Community Pledge (Custom Donation Link, Zero Paywalls)
   if (view === 'profile-support') {
     const handleSaveDonationUrl = () => {
@@ -1150,6 +1208,18 @@ export const ProfileSettings: React.FC = () => {
       icon: ZenLotusIcon,
       target: 'profile-support' as const,
     },
+    {
+      label: 'Help Guide & App Tour',
+      sub: 'Live walkthrough, step-by-step guides, glossary & FAQs',
+      icon: ZenBookIcon,
+      target: 'profile-help' as const,
+    },
+    {
+      label: 'Wellness Notice, Terms & Copyright',
+      sub: `Not medical advice · Terms, privacy & © ${UDO_LEGAL_META.effectiveYear} ${UDO_LEGAL_META.copyrightHolder}`,
+      icon: ZenScrollIcon,
+      target: 'profile-legal' as const,
+    },
   ];
 
   const resolveCatalogItem = (
@@ -1248,6 +1318,7 @@ export const ProfileSettings: React.FC = () => {
   return (
     <div className="max-w-3xl space-y-6">
       {/* "You" Elemental Sanctuary Aura Header */}
+      <RevealGlide delay={0.03}>
       <div className="relative overflow-hidden rounded-3xl px-4 sm:px-8 pt-6 pb-6 border border-[var(--pc-border)] bg-[var(--pc-surface)]/65">
         <div
           aria-hidden="true"
@@ -1263,19 +1334,26 @@ export const ProfileSettings: React.FC = () => {
             elementLabel={`${elementMeta.name} · ${stage.stageName} · Stage ${stage.stageIndex}/5`}
           />
 
-          <div className="flex flex-wrap justify-center gap-2.5">
-            <SecondaryButton onClick={() => navigate('progress-achievements', { tab: 'progress' })}>
-              <ZenDawnStarIcon className="w-5 h-5 text-[var(--pc-accent)]" />
-              Milestones &amp; Stage
+          <div className="grid grid-cols-2 gap-2.5 max-w-md mx-auto">
+            <SecondaryButton
+              onClick={() => navigate('progress-achievements', { tab: 'progress' })}
+              className="w-full min-w-0 justify-center px-3"
+            >
+              <ZenDawnStarIcon className="w-4 h-4 text-[var(--pc-accent)] shrink-0" />
+              <span className="truncate">Milestones</span>
             </SecondaryButton>
-            <CalmButton onClick={handleInviteFriend}>
-              <ZenCommunityIcon className="w-5 h-5" />
-              Invite Your Friends
+            <CalmButton
+              onClick={handleInviteFriend}
+              className="w-full min-w-0 justify-center px-3"
+            >
+              <ZenCommunityIcon className="w-4 h-4 shrink-0" />
+              <span className="truncate">Invite</span>
             </CalmButton>
-            <PWAInstallButton />
+            <PWAInstallButton className="col-span-2 w-full" />
           </div>
         </div>
       </div>
+      </RevealGlide>
 
       {/* Unified Recents | Favorites | Offline Quick Shelf */}
       <SurfaceCard className="space-y-4">
@@ -1447,49 +1525,50 @@ export const ProfileSettings: React.FC = () => {
         </div>
       </SurfaceCard>
 
-      {/* On-Device Sanctuary Vault */}
-      <SurfaceCard className="space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[var(--pc-mist)] flex items-center justify-center text-[var(--pc-action)] shrink-0">
-              <ZenShieldCheckIcon className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="font-display text-lg font-medium text-[var(--pc-charcoal)]">
-                On-Device Privacy Vault
-              </h3>
-              <p className="text-xs text-[var(--pc-muted)] mt-0.5">
-                {personalGoals.length} goals · {journalEntries.length} journals ·{' '}
-                {completedSessions.length} sessions stored strictly on this device.
-              </p>
-            </div>
-          </div>
-        </div>
+      {/* On-Device Sanctuary Vault (Collapsible Accordion) */}
+      <CollapsibleSection
+        id="profile-privacy-vault"
+        title="On-Device Privacy Vault"
+        subtitle={`${personalGoals.length} goals · ${journalEntries.length} journals · ${completedSessions.length} sessions local`}
+        icon={<ZenShieldCheckIcon className="w-5 h-5" />}
+      >
+        <div className="space-y-3">
+          <p className="text-xs text-[var(--pc-muted)] leading-relaxed">
+            Your goals, journal reflections, and completed sessions stay strictly on this device.
+            Export a portable backup anytime or restore a previous snapshot.
+          </p>
 
-        <div className="flex flex-wrap gap-2.5">
-          <SecondaryButton onClick={exportUserData}>
-            <ZenDownloadIcon className="w-4 h-4" />
-            Export JSON
-          </SecondaryButton>
-          <SecondaryButton onClick={exportLifeChronicleMarkdown}>
-            <ZenJournalIcon className="w-4 h-4" />
-            Export Markdown
-          </SecondaryButton>
-          <CalmButton onClick={() => backupFileInputRef.current?.click()}>
-            <ZenRotateBackIcon className="w-4 h-4" />
-            Restore Backup
-          </CalmButton>
-        </div>
-
-        {restoreStatus && (
-          <div
-            role="status"
-            className="p-3 rounded-xl bg-[var(--pc-mist)] border border-[var(--pc-border)] text-xs text-[var(--pc-charcoal)]"
-          >
-            {restoreStatus.message}
+          <div className="grid grid-cols-2 gap-2.5">
+            <SecondaryButton onClick={exportUserData} className="w-full min-w-0 justify-center px-3">
+              <ZenDownloadIcon className="w-4 h-4 shrink-0" />
+              <span className="truncate">Export JSON</span>
+            </SecondaryButton>
+            <SecondaryButton
+              onClick={exportLifeChronicleMarkdown}
+              className="w-full min-w-0 justify-center px-3"
+            >
+              <ZenJournalIcon className="w-4 h-4 shrink-0" />
+              <span className="truncate">Export MD</span>
+            </SecondaryButton>
+            <CalmButton
+              onClick={() => backupFileInputRef.current?.click()}
+              className="col-span-2 w-full justify-center"
+            >
+              <ZenRotateBackIcon className="w-4 h-4 shrink-0" />
+              <span>Restore Backup</span>
+            </CalmButton>
           </div>
-        )}
-      </SurfaceCard>
+
+          {restoreStatus && (
+            <div
+              role="status"
+              className="p-3 rounded-xl bg-[var(--pc-mist)] border border-[var(--pc-border)] text-xs text-[var(--pc-charcoal)]"
+            >
+              {restoreStatus.message}
+            </div>
+          )}
+        </div>
+      </CollapsibleSection>
 
       <input
         ref={backupFileInputRef}
@@ -1522,36 +1601,66 @@ export const ProfileSettings: React.FC = () => {
         ))}
       </SurfaceCard>
 
-      {/* Separate Administration Console Entry */}
-      <SurfaceCard className="flex flex-wrap items-center justify-between gap-4 bg-[var(--pc-mist)]/75">
-        <div className="flex items-center gap-3">
-          <ZenVesselIcon className="w-5 h-5 text-[var(--pc-action)]" />
-          <div>
-            <div className="text-sm font-medium text-[var(--pc-charcoal)]">
-              Administration &amp; Content Review Workspace
-            </div>
-            <p className="text-xs text-[var(--pc-muted)]">
-              Desktop-optimized console with server-enforced RBAC, content review, and audit logs.
-            </p>
+      {/* Separate Administration Console Entry (Collapsible Accordion) */}
+      <CollapsibleSection
+        id="profile-admin-workspace"
+        title="Admin & Review Workspace"
+        subtitle={`Active role: ${profile.role} · Desktop-optimized console`}
+        icon={<ZenVesselIcon className="w-5 h-5" />}
+        className="bg-[var(--pc-mist)]/60"
+      >
+        <div className="space-y-3">
+          <p className="text-xs text-[var(--pc-muted)] leading-relaxed">
+            Preview role permissions or open the content review workspace with audit logs.
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <select
+              aria-label="Active role preview"
+              value={profile.role}
+              onChange={(e) => updateProfile({ role: e.target.value as UserRole })}
+              className="w-full min-h-[44px] px-3 rounded-xl bg-[var(--pc-surface)] border border-[var(--pc-border)] text-xs font-medium text-[var(--pc-charcoal)]"
+            >
+              <option value="Member">Role: Member</option>
+              <option value="Supporter">Role: Supporter</option>
+              <option value="Reviewer">Role: Reviewer</option>
+              <option value="Admin">Role: Admin</option>
+            </select>
+            <SecondaryButton
+              onClick={() => navigate('admin-dashboard', { tab: 'profile' })}
+              className="w-full justify-center"
+            >
+              Open Admin Console
+            </SecondaryButton>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            aria-label="Active role preview"
-            value={profile.role}
-            onChange={(e) => updateProfile({ role: e.target.value as UserRole })}
-            className="min-h-[44px] px-3 rounded-xl bg-[var(--pc-surface)] border border-[var(--pc-border)] text-xs font-medium"
-          >
-            <option value="Member">Role: Member</option>
-            <option value="Supporter">Role: Supporter</option>
-            <option value="Reviewer">Role: Reviewer</option>
-            <option value="Admin">Role: Admin</option>
-          </select>
-          <SecondaryButton onClick={() => navigate('admin-dashboard', { tab: 'profile' })}>
-            Open Admin Console
-          </SecondaryButton>
+      </CollapsibleSection>
+
+      {/* Calm Copyright & Non-Medical Wellness Footer */}
+      <footer className="pt-2 pb-2 text-center space-y-3">
+        <div className="grid grid-cols-2 gap-2 max-w-sm mx-auto">
+          {LEGAL_TABS.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => {
+                setLegalSection(tab.id);
+                navigate('profile-legal', { tab: 'profile' });
+              }}
+              className="min-h-[44px] w-full flex items-center justify-center rounded-xl border border-[var(--pc-border)]/75 bg-[var(--pc-surface)]/70 px-3 text-xs font-medium text-[var(--pc-muted)] hover:text-[var(--pc-charcoal)] hover:bg-[var(--pc-hover)] transition-colors cursor-pointer"
+            >
+              <span className="truncate">{tab.label}</span>
+            </button>
+          ))}
         </div>
-      </SurfaceCard>
+        <div className="space-y-1 px-2">
+          <p className="text-xs font-medium text-[var(--pc-charcoal)]/80">
+            {UDO_LEGAL_META.copyrightLine}
+          </p>
+          <p className="text-[11px] text-[var(--pc-muted)] leading-relaxed">
+            Wellness &amp; mindfulness companion only — not a medical service or substitute for professional care.
+          </p>
+        </div>
+      </footer>
     </div>
   );
 };

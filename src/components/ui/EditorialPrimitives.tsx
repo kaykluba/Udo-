@@ -1,5 +1,6 @@
 import React from 'react';
 import { ResilientImage } from './Primitives';
+import { AnimatedCounter } from './MotionPrimitives';
 import { ZenHeartIcon, ZenPlayIcon } from './ZenIcons';
 
 export type SanctuaryTone = 'emerald' | 'twilight' | 'cedar' | 'lotus' | 'sage';
@@ -266,6 +267,15 @@ export const MoodAuraMedallion: React.FC<MoodAuraMedallionProps> = ({
   return (
     <div className="flex flex-col items-center text-center py-2">
       <div className="relative w-40 h-40 flex items-center justify-center">
+        {/* Soft breathing ambient glow behind medallion */}
+        <div
+          className="absolute -inset-3 rounded-full blur-2xl udo-emblem-glow pointer-events-none"
+          style={{
+            background:
+              'radial-gradient(circle, var(--pc-aura-2) 0%, var(--pc-aura-1) 48%, transparent 74%)',
+          }}
+          aria-hidden="true"
+        />
         {/* Layered organic translucent aura rings */}
         <div
           className="absolute inset-0 rounded-full border border-[var(--pc-accent)]/35 sanctuary-drift"
@@ -289,7 +299,7 @@ export const MoodAuraMedallion: React.FC<MoodAuraMedallionProps> = ({
         />
         <div className="relative z-10 flex flex-col items-center justify-center">
           <span className="font-mono-tabular text-4xl font-semibold text-[var(--pc-charcoal)]">
-            {mindfulDays}
+            <AnimatedCounter value={mindfulDays} />
           </span>
         </div>
       </div>

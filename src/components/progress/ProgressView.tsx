@@ -22,6 +22,11 @@ import {
   SurfaceCard,
 } from '../ui/Primitives';
 import {
+  AnimatedCounter,
+  AnimatedProgressBar,
+  RevealGlide,
+} from '../ui/MotionPrimitives';
+import {
   ZenArrowRightIcon,
   ZenCalendarIcon,
   ZenCheckIcon,
@@ -483,30 +488,39 @@ export const ProgressView: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <SectionHeading
-        title="Your Growth & Rhythm"
-        subtitle="Non-clinical reflection of your consistency across mind, body, and rest."
-        action={
-          <div className="flex flex-wrap gap-2">
-            <CalmButton onClick={() => navigate('progress-history', { tab: 'progress' })}>
-              <ZenCalendarIcon className="w-5 h-5" />
-              Activity History
-            </CalmButton>
-            <SecondaryButton onClick={() => navigate('progress-missions', { tab: 'progress' })}>
-              <ZenDawnStarIcon className="w-5 h-5" />
-              Missions & Badges ({unlockedMilestones})
-            </SecondaryButton>
-          </div>
-        }
-      />
+      <div className="space-y-3">
+        <SectionHeading
+          title="Your Growth & Rhythm"
+          subtitle="Non-clinical reflection of your consistency across mind, body, and rest."
+        />
+        <div className="grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:gap-2.5">
+          <CalmButton
+            onClick={() => navigate('progress-history', { tab: 'progress' })}
+            className="w-full sm:w-auto min-w-0 justify-center px-3"
+          >
+            <ZenCalendarIcon className="w-4 h-4 shrink-0" />
+            <span className="truncate">History</span>
+          </CalmButton>
+          <SecondaryButton
+            onClick={() => navigate('progress-missions', { tab: 'progress' })}
+            className="w-full sm:w-auto min-w-0 justify-center px-3"
+          >
+            <ZenDawnStarIcon className="w-4 h-4 shrink-0" />
+            <span className="truncate">Missions ({unlockedMilestones})</span>
+          </SecondaryButton>
+        </div>
+      </div>
 
       {/* Elemental Sanctuary Growth Stage + Mindful Rhythm & Grace Rest Passes */}
+      <RevealGlide delay={0.04}>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <SurfaceCard elevated className="lg:col-span-7 flex flex-col justify-between gap-4 bg-[var(--pc-mist)]/70">
           <div className="flex items-start justify-between gap-4">
             <div>
               <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--pc-accent)]">
-                <ZenDawnStarIcon className="w-4 h-4" />
+                <span className="inline-flex zen-anim-pulse">
+                  <ZenDawnStarIcon className="w-4 h-4" />
+                </span>
                 <span>
                   {elementMeta.name} Sanctuary · Stage {stage.stageIndex} of 5
                 </span>
@@ -520,7 +534,7 @@ export const ProgressView: React.FC = () => {
             </div>
             <div className="text-right shrink-0">
               <div className="font-mono-tabular text-xl font-semibold text-[var(--pc-charcoal)]">
-                {stage.mindfulPoints} pts
+                <AnimatedCounter value={stage.mindfulPoints} suffix=" pts" />
               </div>
               <div className="text-[11px] text-[var(--pc-muted)]">
                 {stage.nextStagePoints ? `Next: ${stage.nextStagePoints}` : 'Mastered'}
@@ -529,12 +543,13 @@ export const ProgressView: React.FC = () => {
           </div>
 
           <div className="space-y-1.5">
-            <div className="h-2 rounded-full bg-[var(--pc-surface)] overflow-hidden">
-              <div
-                className="h-full rounded-full bg-[var(--pc-action)] transition-all duration-500"
-                style={{ width: `${stage.progressPct}%` }}
-              />
-            </div>
+            <AnimatedProgressBar
+              percent={stage.progressPct}
+              trackClassName="h-2 rounded-full bg-[var(--pc-surface)] overflow-hidden"
+              fillClassName="h-full w-full rounded-full bg-[var(--pc-action)] origin-left"
+              delay={0.12}
+              label="Sanctuary stage progress"
+            />
             <div className="flex items-center justify-between text-[11px] text-[var(--pc-muted)]">
               <span>{unlockedMilestones} of 18 milestones active</span>
               <button
@@ -561,7 +576,7 @@ export const ProgressView: React.FC = () => {
             </div>
             <div className="mt-2 flex items-baseline gap-2">
               <span className="font-mono-tabular text-3xl font-semibold text-[var(--pc-charcoal)]">
-                {rhythm.currentRhythmDays}
+                <AnimatedCounter value={rhythm.currentRhythmDays} />
               </span>
               <span className="text-sm text-[var(--pc-muted)]">
                 day gentle rhythm (best: {rhythm.bestRhythmDays})
@@ -581,50 +596,64 @@ export const ProgressView: React.FC = () => {
           </div>
         </SurfaceCard>
       </div>
+      </RevealGlide>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <SurfaceCard>
-          <div className="text-xs text-[var(--pc-muted)]">Sessions completed</div>
-          <div className="font-mono-tabular text-3xl font-semibold text-[var(--pc-charcoal)] mt-1">
-            {summary.totalSessions}
+      <RevealGlide delay={0.1}>
+      <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
+        <SurfaceCard padding="sm" className="text-center min-w-0">
+          <div className="font-mono-tabular text-xl sm:text-3xl font-semibold text-[var(--pc-charcoal)] leading-tight truncate">
+            <AnimatedCounter value={summary.totalSessions} />
+          </div>
+          <div className="text-[11px] sm:text-xs text-[var(--pc-muted)] mt-1 truncate">
+            Sessions
           </div>
         </SurfaceCard>
-        <SurfaceCard>
-          <div className="text-xs text-[var(--pc-muted)]">Mindful minutes</div>
-          <div className="font-mono-tabular text-3xl font-semibold text-[var(--pc-charcoal)] mt-1">
-            {summary.totalMinutes} min
+        <SurfaceCard padding="sm" className="text-center min-w-0">
+          <div className="font-mono-tabular text-xl sm:text-3xl font-semibold text-[var(--pc-charcoal)] leading-tight truncate">
+            <AnimatedCounter value={summary.totalMinutes} suffix="m" />
+          </div>
+          <div className="text-[11px] sm:text-xs text-[var(--pc-muted)] mt-1 truncate">
+            Minutes
           </div>
         </SurfaceCard>
-        <SurfaceCard>
-          <div className="text-xs text-[var(--pc-muted)]">Private journal entries</div>
-          <div className="font-mono-tabular text-3xl font-semibold text-[var(--pc-charcoal)] mt-1">
-            {journalEntries.length}
+        <SurfaceCard padding="sm" className="text-center min-w-0">
+          <div className="font-mono-tabular text-xl sm:text-3xl font-semibold text-[var(--pc-charcoal)] leading-tight truncate">
+            <AnimatedCounter value={journalEntries.length} />
+          </div>
+          <div className="text-[11px] sm:text-xs text-[var(--pc-muted)] mt-1 truncate">
+            Journals
           </div>
         </SurfaceCard>
       </div>
+      </RevealGlide>
 
       {/* Studio breakdown */}
+      <RevealGlide delay={0.15}>
       <SurfaceCard className="space-y-4">
         <h3 className="font-display text-lg font-medium text-[var(--pc-charcoal)]">
           Time spent by studio
         </h3>
         <div className="space-y-3">
-          {studioBars.map((row) => (
+          {studioBars.map((row, idx) => (
             <div key={row.studio} className="space-y-1">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-medium text-[var(--pc-charcoal)]">{row.studio}</span>
-                <span className="font-mono-tabular text-[var(--pc-muted)]">{row.mins} min</span>
+                <span className="font-mono-tabular text-[var(--pc-muted)]">
+                  <AnimatedCounter value={row.mins} suffix=" min" />
+                </span>
               </div>
-              <div className="h-2.5 rounded-full bg-[var(--pc-mist)] overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-[var(--pc-action)] transition-all duration-500"
-                  style={{ width: `${Math.min(100, (row.mins / maxMins) * 100)}%` }}
-                />
-              </div>
+              <AnimatedProgressBar
+                percent={(row.mins / maxMins) * 100}
+                trackClassName="h-2.5 rounded-full bg-[var(--pc-mist)] overflow-hidden"
+                fillClassName="h-full w-full rounded-full bg-[var(--pc-action)] origin-left"
+                delay={0.12 + idx * 0.05}
+                label={`${row.studio} minutes`}
+              />
             </div>
           ))}
         </div>
       </SurfaceCard>
+      </RevealGlide>
 
       {/* Personal Goals & Guided Video Unlocks */}
       <SurfaceCard className="space-y-4">
@@ -638,13 +667,19 @@ export const ProgressView: React.FC = () => {
               {unlockedVideoCount}/{GUIDED_VIDEO_LESSONS.length} guided videos unlocked through your practice and goal steps.
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <CalmButton onClick={() => navigate('videos-library', { tab: 'practice' })}>
-              <ZenVideoIcon className="w-4 h-4" />
-              Guided Videos
+          <div className="grid grid-cols-2 gap-2.5 w-full sm:w-auto sm:flex sm:flex-wrap sm:gap-2">
+            <CalmButton
+              onClick={() => navigate('videos-library', { tab: 'practice' })}
+              className="w-full sm:w-auto min-w-0 justify-center px-3"
+            >
+              <ZenVideoIcon className="w-4 h-4 shrink-0" />
+              <span className="truncate">Videos</span>
             </CalmButton>
-            <SecondaryButton onClick={() => navigate('goals-home', { tab: 'progress' })}>
-              Open Personal Goals
+            <SecondaryButton
+              onClick={() => navigate('goals-home', { tab: 'progress' })}
+              className="w-full sm:w-auto min-w-0 justify-center px-3"
+            >
+              <span className="truncate">Personal Goals</span>
             </SecondaryButton>
           </div>
         </div>
@@ -671,12 +706,13 @@ export const ProgressView: React.FC = () => {
                       {gStats.progressPct}%
                     </span>
                   </div>
-                  <div className="h-1.5 rounded-full bg-[var(--pc-surface)] overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-[var(--pc-action)]"
-                      style={{ width: `${gStats.progressPct}%` }}
-                    />
-                  </div>
+                  <AnimatedProgressBar
+                    percent={gStats.progressPct}
+                    trackClassName="h-1.5 rounded-full bg-[var(--pc-surface)] overflow-hidden"
+                    fillClassName="h-full w-full rounded-full bg-[var(--pc-action)] origin-left"
+                    delay={0.2}
+                    label={`${goal.title} progress`}
+                  />
                 </button>
               );
             })}

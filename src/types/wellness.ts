@@ -60,6 +60,8 @@ export type StudioView =
   | 'profile-accessibility'
   | 'profile-privacy'
   | 'profile-support'
+  | 'profile-help'
+  | 'profile-legal'
   | 'admin-dashboard'
   | 'admin-content'
   | 'admin-editor'
@@ -502,6 +504,9 @@ export interface UserPreferences {
   supportAmount?: number;
   supportUrl?: string;
   supportAcknowledgedAt?: string;
+  tourCompleted?: boolean;
+  tourCompletedAt?: string;
+  tourDismissed?: boolean;
 }
 
 export interface SanctuaryBackupEnvelope {
