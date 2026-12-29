@@ -1,6 +1,6 @@
 import React from 'react';
 import { SoundTrack } from '../../types/wellness';
-import { SOUND_STEM_ICON_MAP, ZenArrowRightIcon } from './ZenIcons';
+import { getSoundStemIcon, ZenArrowRightIcon } from './ZenIcons';
 
 export interface FluidCardProps {
   children: React.ReactNode;
@@ -87,7 +87,7 @@ export const SoundIconTile: React.FC<SoundIconTileProps> = ({
   onToggle,
   onVolumeChange,
 }) => {
-  const Icon = SOUND_STEM_ICON_MAP[sound.id];
+  const Icon = getSoundStemIcon(sound.id);
   const active = volume > 0.01;
   const pct = Math.round(volume * 100);
 

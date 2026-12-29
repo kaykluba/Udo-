@@ -23,6 +23,13 @@ import {
 import { audioEngine } from '../../utils/audioEngine';
 import { mobileBridge } from '../../utils/mobileBridge';
 import {
+  buildSmartReminderCopy,
+  computeStreakNudgeContext,
+  normalizeReminderSettings,
+  summarizeReminderSchedule,
+} from '../../utils/reminderEngine';
+import { ReminderAlarmSlot, ReminderTone } from '../../types/wellness';
+import {
   calculateZodiacAndElement,
   countMindfulDays,
   CURRENCY_OPTIONS,
@@ -136,9 +143,18 @@ export const ProfileSettings: React.FC = () => {
     setDonationUrlDraft(preferences.supportUrl || DEFAULT_OPEN_SOURCE_DONATION_URL);
   }, [preferences.supportUrl]);
 
+  const [pushActive, setPushActive] = useState(false);
+  const [pushBusy, setPushBusy] = useState(false);
+  const [newAlarmLabel, setNewAlarmLabel] = useState('');
+  const [newAlarmTime, setNewAlarmTime] = useState('12:30');
+  const [newAlarmKind, setNewAlarmKind] = useState<ReminderAlarmSlot['kind']>('session');
+
   useEffect(() => {
     if (view === 'profile-notifications') {
       void mobileBridge.getNotificationPermissionStatus().then(setNotifPermission);
+      void mobileBridge.getWebPushSubscription().then((sub) => {
+        setPushActive(Boolean(sub));
+      });
     }
   }, [view]);
 
@@ -616,133 +632,419 @@ export const ProfileSettings: React.FC = () => {
     );
   }
 
-  // Screen 53 — Notification Settings
+  // Screen 53 — Hybrid Reminder & Streak Nudge Settings
   if (view === 'profile-notifications') {
-    const handleToggleReminder = async (
-      key: 'dailyReminders' | 'scheduledSessions' | 'habitReminders',
-      checked: boolean
-    ) => {
-      let nextPerm = notifPermission;
-      if (checked && notifPermission === 'default') {
-        nextPerm = await mobileBridge.requestNotificationPermission();
-        setNotifPermission(nextPerm);
-      }
+    const norm = normalizeReminderSettings(preferences.notifications);
+    const nudgeCtx = computeStreakNudgeContext(
+      completedSessions,
+      journalEntries,
+      moodLog,
+      new Date(),
+      norm.streakRescueTime
+    );
+    const lastActiveIso = nudgeCtx.practicedToday
+      ? nudgeCtx.localDateIso
+      : nudgeCtx.daysSinceLastActivity !== null
+      ? new Date(Date.now() - nudgeCtx.daysSinceLastActivity * 86_400_000).toISOString().slice(0, 10)
+      : null;
+
+    const previewCopy = buildSmartReminderCopy({
+      kind: norm.streakRescueEnabled ? 'streak' : 'daily',
+      tone: norm.tone,
+      discreetLockScreen: norm.discreetLockScreen,
+      streakDays: Math.max(nudgeCtx.currentStreak, 3),
+      tier: norm.streakRescueEnabled ? 'streak-at-risk' : 'preferred',
+    });
+
+    const pushSupported = mobileBridge.isWebPushSupported();
+    const isNative = mobileBridge.isNativeApp();
+
+    const permissionLabel = isNative
+      ? notifPermission === 'granted'
+        ? 'Native device alarms active'
+        : 'Enable device notifications'
+      : pushActive
+      ? 'Background Push + Local + In-App active'
+      : notifPermission === 'granted'
+      ? 'Local alerts + In-App nudges active'
+      : notifPermission === 'denied'
+      ? 'Browser alerts blocked — In-App nudges active'
+      : 'In-App nudges ready (enable push for lock-screen)';
+
+    const updateNotif = (patch: Partial<typeof preferences.notifications>) => {
       updatePreferences((p) => ({
         ...p,
         notifications: {
           ...p.notifications,
-          [key]: checked,
-          permissionStatus: nextPerm,
+          ...patch,
           lastScheduledAt: new Date().toISOString(),
         },
       }));
     };
 
-    const permissionLabel =
-      notifPermission === 'granted'
-        ? 'Granted — local alerts active'
-        : notifPermission === 'denied'
-        ? 'Blocked in browser/OS settings'
-        : notifPermission === 'unsupported'
-        ? 'Native iOS/Android scheduler ready (browser preview)'
-        : 'Permission not requested yet';
+    const handleTogglePush = async () => {
+      setPushBusy(true);
+      try {
+        if (pushActive) {
+          const res = await mobileBridge.unsubscribeWebPush();
+          setPushActive(false);
+          updateNotif({ pushSubscribed: false });
+          showToast(res.message, 'calm');
+        } else {
+          const res = await mobileBridge.subscribeWebPush(preferences.notifications, {
+            currentStreak: nudgeCtx.currentStreak,
+            lastActivityDateIso: lastActiveIso,
+          });
+          setPushActive(res.ok);
+          const latestPerm = await mobileBridge.getNotificationPermissionStatus();
+          setNotifPermission(latestPerm);
+          updateNotif({ pushSubscribed: res.ok, permissionStatus: latestPerm });
+          showToast(res.message, res.ok ? 'success' : 'calm');
+        }
+      } finally {
+        setPushBusy(false);
+      }
+    };
+
+    const updateAlarm = (id: string, patch: Partial<ReminderAlarmSlot>) => {
+      const nextAlarms = norm.customAlarms.map((a) => (a.id === id ? { ...a, ...patch } : a));
+      const morning = nextAlarms.find((a) => a.id === 'morning-breath') || nextAlarms[0];
+      updateNotif({
+        customAlarms: nextAlarms,
+        dailyReminders: nextAlarms.some((a) => a.enabled),
+        reminderTime: morning ? morning.time : norm.reminderTime,
+      });
+    };
+
+    const removeAlarm = (id: string) => {
+      const nextAlarms = norm.customAlarms.filter((a) => a.id !== id);
+      updateNotif({
+        customAlarms: nextAlarms,
+        dailyReminders: nextAlarms.some((a) => a.enabled),
+      });
+    };
+
+    const handleAddAlarm = () => {
+      const label = newAlarmLabel.trim();
+      if (!label) {
+        showToast('Enter a short label for your new alarm.', 'warning');
+        return;
+      }
+      if (norm.customAlarms.length >= 6) {
+        showToast('You can keep up to 6 daily reminder alarms.', 'calm');
+        return;
+      }
+      const nextAlarms: ReminderAlarmSlot[] = [
+        ...norm.customAlarms,
+        {
+          id: `alarm-${Date.now()}`,
+          label: label.slice(0, 40),
+          time: newAlarmTime,
+          enabled: true,
+          kind: newAlarmKind,
+        },
+      ];
+      updateNotif({ customAlarms: nextAlarms, dailyReminders: true });
+      setNewAlarmLabel('');
+      showToast(`Added "${label}" alarm at ${newAlarmTime}.`, 'success');
+    };
+
+    const toneOptions: Array<{ id: ReminderTone; label: string; desc: string }> = [
+      { id: 'gentle', label: 'Gentle', desc: 'Quiet, soft invitations with zero pressure' },
+      { id: 'warm', label: 'Warm Nudge', desc: 'Friendly check-ins that protect your streak' },
+      { id: 'playful', label: 'Playful', desc: 'Lightly cheeky reminders so you don’t ghost your calm' },
+    ];
 
     return (
-      <div className="max-w-2xl space-y-6">
+      <div className="max-w-2xl space-y-5">
         <SectionHeading
-          title="Notification Settings"
-          subtitle="On-device local scheduling — no cloud push servers, with discreet lock-screen phrasing."
+          title="Reminders & Streak Nudges"
+          subtitle="Hybrid delivery combining local device alarms, calm in-app nudges, and optional closed-browser Web Push."
           onBack={() => navigate('profile-home', { tab: 'profile' })}
         />
 
-        <SurfaceCard className="bg-[var(--pc-mist)]/75 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-start gap-3">
-            <ZenBellIcon className="w-5 h-5 text-[var(--pc-action)] shrink-0 mt-0.5" />
-            <div>
-              <div className="text-sm font-medium text-[var(--pc-charcoal)]">{permissionLabel}</div>
-              <p className="text-xs text-[var(--pc-muted)] mt-0.5">
-                Reminders are scheduled directly on your device at {preferences.notifications.reminderTime}.
-              </p>
+        {/* Delivery Status Card */}
+        <SurfaceCard className="bg-[var(--pc-mist)]/75 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <ZenBellIcon className="w-5 h-5 text-[var(--pc-action)] shrink-0 mt-0.5" />
+              <div className="min-w-0">
+                <div className="text-sm font-semibold text-[var(--pc-charcoal)]">{permissionLabel}</div>
+                <p className="text-xs text-[var(--pc-muted)] mt-0.5">
+                  {nudgeCtx.practicedToday
+                    ? `Checked in today · ${nudgeCtx.currentStreak}-day streak safe (${nudgeCtx.graceDaysRemaining} rest ${nudgeCtx.graceDaysRemaining === 1 ? 'day' : 'days'} left).`
+                    : nudgeCtx.currentStreak > 0
+                    ? `${nudgeCtx.currentStreak}-day streak active · ${nudgeCtx.graceDaysRemaining} compassionate rest ${nudgeCtx.graceDaysRemaining === 1 ? 'day' : 'days'} left.`
+                    : 'No missed guilt — reminders stop automatically the moment you check in today.'}
+                </p>
+              </div>
+            </div>
+            {!isNative && pushSupported && (
+              <SecondaryButton
+                disabled={pushBusy}
+                onClick={() => void handleTogglePush()}
+                data-testid="toggle-background-push"
+              >
+                {pushBusy
+                  ? 'Updating…'
+                  : pushActive
+                  ? 'Disable Push'
+                  : 'Enable Background Push'}
+              </SecondaryButton>
+            )}
+            {notifPermission === 'default' && !pushSupported && (
+              <SecondaryButton
+                onClick={async () => {
+                  const res = await mobileBridge.requestNotificationPermission();
+                  setNotifPermission(res);
+                  updateNotif({ permissionStatus: res });
+                  showToast(
+                    res === 'granted' ? 'Notifications enabled on this device.' : 'Permission unchanged.',
+                    res === 'granted' ? 'success' : 'calm'
+                  );
+                }}
+              >
+                Allow Alerts
+              </SecondaryButton>
+            )}
+          </div>
+
+          <div className="grid grid-cols-3 gap-2 pt-1 text-center text-[11px]">
+            <div className="rounded-xl bg-[var(--pc-surface)] border border-[var(--pc-border)]/70 py-2 px-2">
+              <div className="font-semibold text-[var(--pc-charcoal)]">In-App</div>
+              <div className="text-[var(--pc-accent)]">Always on</div>
+            </div>
+            <div className="rounded-xl bg-[var(--pc-surface)] border border-[var(--pc-border)]/70 py-2 px-2">
+              <div className="font-semibold text-[var(--pc-charcoal)]">Local Alarm</div>
+              <div className={notifPermission === 'granted' ? 'text-[var(--pc-accent)]' : 'text-[var(--pc-muted)]'}>
+                {notifPermission === 'granted' ? 'Ready' : 'Needs allow'}
+              </div>
+            </div>
+            <div className="rounded-xl bg-[var(--pc-surface)] border border-[var(--pc-border)]/70 py-2 px-2">
+              <div className="font-semibold text-[var(--pc-charcoal)]">Web Push</div>
+              <div className={pushActive ? 'text-[var(--pc-accent)]' : 'text-[var(--pc-muted)]'}>
+                {pushActive ? 'Active' : isNative ? 'Native N/A' : pushSupported ? 'Optional' : 'Unavailable'}
+              </div>
             </div>
           </div>
-          {notifPermission === 'default' && (
-            <SecondaryButton
-              onClick={async () => {
-                const res = await mobileBridge.requestNotificationPermission();
-                setNotifPermission(res);
-                updatePreferences((p) => ({
-                  ...p,
-                  notifications: { ...p.notifications, permissionStatus: res },
-                }));
-                showToast(
-                  res === 'granted'
-                    ? 'Notifications enabled on this device.'
-                    : 'Permission unchanged.',
-                  res === 'granted' ? 'success' : 'calm'
-                );
-              }}
-            >
-              Allow Alerts
-            </SecondaryButton>
-          )}
         </SurfaceCard>
 
-        <SurfaceCard className="space-y-5">
+        {/* Reminder Tone + Live Preview */}
+        <SurfaceCard className="space-y-4">
+          <div>
+            <h3 className="text-sm font-semibold text-[var(--pc-charcoal)]">Reminder Tone</h3>
+            <p className="text-xs text-[var(--pc-muted)] mt-0.5">
+              Choose how Udo nudges you when you haven’t paused yet today.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5" role="radiogroup" aria-label="Reminder tone">
+            {toneOptions.map((opt) => {
+              const selected = norm.tone === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => updateNotif({ tone: opt.id })}
+                  className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                    selected
+                      ? 'border-[var(--pc-action)] bg-[var(--pc-mist)] shadow-xs'
+                      : 'border-[var(--pc-border)] bg-[var(--pc-surface)] hover:border-[var(--pc-accent)]/50'
+                  }`}
+                >
+                  <div className="text-sm font-semibold text-[var(--pc-charcoal)]">{opt.label}</div>
+                  <p className="text-[11px] text-[var(--pc-muted)] mt-0.5 leading-snug">{opt.desc}</p>
+                </button>
+              );
+            })}
+          </div>
+
+          <div
+            className="p-3.5 rounded-xl bg-[var(--pc-mist)]/80 border border-[var(--pc-border)]/80 space-y-1"
+            data-testid="reminder-live-preview"
+          >
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--pc-accent)]">
+              Lock-screen preview · {norm.discreetLockScreen ? 'Discreet on' : 'Standard'}
+            </div>
+            <div className="text-sm font-semibold text-[var(--pc-charcoal)]">{previewCopy.title}</div>
+            <p className="text-xs text-[var(--pc-muted)] leading-relaxed">{previewCopy.body}</p>
+          </div>
+        </SurfaceCard>
+
+        {/* Evening Streak Rescue + Privacy */}
+        <SurfaceCard className="space-y-4">
           <div className="divide-y divide-[var(--pc-border)]">
             <ToggleSwitch
-              label="Daily calm reminder"
-              description="One gentle daily invitation to breathe, journal, or review a goal step"
-              checked={preferences.notifications.dailyReminders}
-              onChange={(checked) => void handleToggleReminder('dailyReminders', checked)}
-            />
-            <ToggleSwitch
-              label="Scheduled session reminders"
-              description="Local cue for upcoming breathwork or evening wind-down routines"
-              checked={preferences.notifications.scheduledSessions}
-              onChange={(checked) => void handleToggleReminder('scheduledSessions', checked)}
+              label="Evening streak rescue"
+              description="Sends a gentle follow-up only if you haven’t done any session, journal, or mood check-in yet today"
+              checked={norm.streakRescueEnabled}
+              onChange={(checked) => updateNotif({ streakRescueEnabled: checked })}
             />
             <ToggleSwitch
               label="Habit check-in reminders"
               description="Discreet check-in prompt without naming specific recovery habits"
               checked={preferences.notifications.habitReminders}
-              onChange={(checked) => void handleToggleReminder('habitReminders', checked)}
+              onChange={(checked) => updateNotif({ habitReminders: checked })}
             />
             <ToggleSwitch
               label="Discreet lock-screen phrasing"
               description="Never expose habit or craving topics on lock-screen alerts"
               checked={preferences.notifications.discreetLockScreen}
-              onChange={(checked) =>
-                updatePreferences((p) => ({
-                  ...p,
-                  notifications: { ...p.notifications, discreetLockScreen: checked },
-                }))
-              }
+              onChange={(checked) => updateNotif({ discreetLockScreen: checked })}
             />
           </div>
 
-          <InputField
-            label="Preferred daily reminder time"
-            type="time"
-            value={preferences.notifications.reminderTime}
-            onChange={(e) =>
-              updatePreferences((p) => ({
-                ...p,
-                notifications: {
-                  ...p.notifications,
-                  reminderTime: e.target.value,
-                  lastScheduledAt: new Date().toISOString(),
-                },
-              }))
-            }
-          />
+          {norm.streakRescueEnabled && (
+            <InputField
+              label="Evening streak rescue time"
+              type="time"
+              value={norm.streakRescueTime}
+              onChange={(e) => updateNotif({ streakRescueTime: e.target.value })}
+            />
+          )}
+        </SurfaceCard>
 
-          <div className="pt-2 border-t border-[var(--pc-border)] flex flex-wrap items-center justify-between gap-3">
+        {/* Custom Daily Alarms */}
+        <SurfaceCard className="space-y-4">
+          <div>
+            <h3 className="text-sm font-semibold text-[var(--pc-charcoal)]">Daily Alarms</h3>
+            <p className="text-xs text-[var(--pc-muted)] mt-0.5">
+              Set morning, midday, or sleep wind-down reminders. After 3+ days away, Udo automatically slows down so alerts never feel annoying.
+            </p>
+          </div>
+
+          <div className="divide-y divide-[var(--pc-border)]">
+            {norm.customAlarms.map((alarm) => (
+              <div key={alarm.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div className="flex items-center justify-between sm:justify-start gap-3 flex-1 min-w-0">
+                  <div className="min-w-0">
+                    <div className="text-sm font-medium text-[var(--pc-charcoal)] truncate">{alarm.label}</div>
+                    <div className="text-[11px] text-[var(--pc-muted)] capitalize">{alarm.kind}</div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <input
+                    type="time"
+                    aria-label={`${alarm.label} time`}
+                    value={alarm.time}
+                    onChange={(e) => updateAlarm(alarm.id, { time: e.target.value })}
+                    className="min-h-[38px] px-2.5 rounded-lg border border-[var(--pc-border)] bg-[var(--pc-surface)] text-xs text-[var(--pc-charcoal)]"
+                  />
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={alarm.enabled}
+                    aria-label={`Toggle ${alarm.label}`}
+                    onClick={() => updateAlarm(alarm.id, { enabled: !alarm.enabled })}
+                    className={`w-11 h-6 rounded-full transition-colors cursor-pointer relative shrink-0 ${
+                      alarm.enabled ? 'bg-[var(--pc-action)]' : 'bg-[var(--pc-border)]'
+                    }`}
+                  >
+                    <span
+                      className={`block w-4.5 h-4.5 rounded-full bg-white shadow-xs transition-transform absolute top-[3px] ${
+                        alarm.enabled ? 'left-[22px]' : 'left-[3px]'
+                      }`}
+                    />
+                  </button>
+                  {norm.customAlarms.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => removeAlarm(alarm.id)}
+                      aria-label={`Remove ${alarm.label}`}
+                      className="min-h-[34px] px-2 rounded-lg text-[11px] text-[var(--pc-muted)] hover:text-red-600 hover:bg-[var(--pc-hover)] cursor-pointer"
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {norm.customAlarms.length < 6 && (
+            <div className="pt-3 border-t border-[var(--pc-border)] grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+              <div className="sm:col-span-5">
+                <label className="block text-[11px] font-medium text-[var(--pc-muted)] mb-1">
+                  New alarm label
+                </label>
+                <input
+                  type="text"
+                  value={newAlarmLabel}
+                  onChange={(e) => setNewAlarmLabel(e.target.value)}
+                  placeholder="e.g. Afternoon stretch"
+                  maxLength={40}
+                  className="w-full min-h-[40px] px-3 rounded-lg border border-[var(--pc-border)] bg-[var(--pc-surface)] text-xs text-[var(--pc-charcoal)]"
+                />
+              </div>
+              <div className="sm:col-span-3">
+                <label className="block text-[11px] font-medium text-[var(--pc-muted)] mb-1">Time</label>
+                <input
+                  type="time"
+                  value={newAlarmTime}
+                  onChange={(e) => setNewAlarmTime(e.target.value)}
+                  className="w-full min-h-[40px] px-2.5 rounded-lg border border-[var(--pc-border)] bg-[var(--pc-surface)] text-xs text-[var(--pc-charcoal)]"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-[11px] font-medium text-[var(--pc-muted)] mb-1">Type</label>
+                <select
+                  value={newAlarmKind}
+                  onChange={(e) => setNewAlarmKind(e.target.value as ReminderAlarmSlot['kind'])}
+                  className="w-full min-h-[40px] px-2 rounded-lg border border-[var(--pc-border)] bg-[var(--pc-surface)] text-xs text-[var(--pc-charcoal)]"
+                >
+                  <option value="daily">Daily</option>
+                  <option value="session">Reset</option>
+                  <option value="sleep">Sleep</option>
+                  <option value="habit">Habit</option>
+                </select>
+              </div>
+              <div className="sm:col-span-2">
+                <SecondaryButton fullWidth onClick={handleAddAlarm}>
+                  Add
+                </SecondaryButton>
+              </div>
+            </div>
+          )}
+        </SurfaceCard>
+
+        {/* Quiet Hours */}
+        <SurfaceCard className="space-y-4">
+          <ToggleSwitch
+            label="Quiet hours"
+            description="Never send reminders or streak rescue nudges while you rest"
+            checked={norm.quietHoursEnabled}
+            onChange={(checked) => updateNotif({ quietHoursEnabled: checked })}
+          />
+          {norm.quietHoursEnabled && (
+            <div className="grid grid-cols-2 gap-3">
+              <InputField
+                label="Quiet starts"
+                type="time"
+                value={norm.quietHoursStart}
+                onChange={(e) => updateNotif({ quietHoursStart: e.target.value })}
+              />
+              <InputField
+                label="Quiet ends"
+                type="time"
+                value={norm.quietHoursEnd}
+                onChange={(e) => updateNotif({ quietHoursEnd: e.target.value })}
+              />
+            </div>
+          )}
+        </SurfaceCard>
+
+        {/* Test Notification */}
+        <SurfaceCard className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <SecondaryButton
               data-testid="send-test-notification"
               onClick={async () => {
-                const res = await mobileBridge.sendTestNotification(
-                  preferences.notifications.discreetLockScreen
-                );
+                const res = await mobileBridge.sendTestNotification(norm.discreetLockScreen, {
+                  tone: norm.tone,
+                  streakDays: Math.max(nudgeCtx.currentStreak, 3),
+                  tier: norm.streakRescueEnabled ? 'streak-at-risk' : 'preferred',
+                });
                 setNotifTestResult(res.message);
                 const latestPerm = await mobileBridge.getNotificationPermissionStatus();
                 setNotifPermission(latestPerm);
@@ -753,7 +1055,7 @@ export const ProfileSettings: React.FC = () => {
               Send Test Notification
             </SecondaryButton>
             <span className="text-xs text-[var(--pc-muted)]">
-              Preview respects discreet lock-screen mode
+              Uses your selected tone & privacy setting
             </span>
           </div>
 
@@ -1181,10 +1483,8 @@ export const ProfileSettings: React.FC = () => {
       target: 'profile-audio' as const,
     },
     {
-      label: 'Notification Settings',
-      sub: preferences.notifications.dailyReminders
-        ? `Daily at ${preferences.notifications.reminderTime}`
-        : 'Quiet mode',
+      label: 'Reminders & Nudges',
+      sub: summarizeReminderSchedule(preferences.notifications),
       icon: ZenBellIcon,
       target: 'profile-notifications' as const,
     },

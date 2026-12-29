@@ -151,8 +151,12 @@ export const PersonalJournal: React.FC = () => {
   const setHomeNotebookFilter = (next: JournalNotebookId | 'all') =>
     setJournalDraft((prev) => ({ ...prev, homeNotebookFilter: next }));
 
-  const [title, setTitle] = useState('');
-  const [body, setBody] = useState('');
+  const [title, setTitle] = useState(() =>
+    journalDraft.editingEntryId ? '' : journalDraft.draftTitle || ''
+  );
+  const [body, setBody] = useState(() =>
+    journalDraft.editingEntryId ? '' : journalDraft.draftBody || ''
+  );
   const [mood, setMood] = useState<MoodId>('calm');
   const [momentType, setMomentType] = useState<JournalMomentType>('note');
   const [linkedGoalId, setLinkedGoalId] = useState<string>('');
@@ -228,6 +232,15 @@ export const PersonalJournal: React.FC = () => {
     }
   }, [view, editingEntryId, draftGoalId]);
 
+  // Keep unsaved new-entry title/body persisted across mobile OS background reloads
+  useEffect(() => {
+    if (view !== 'journal-new' || editingEntryId) return;
+    setJournalDraft((prev) => {
+      if (prev.draftTitle === title && prev.draftBody === body) return prev;
+      return { ...prev, draftTitle: title, draftBody: body };
+    });
+  }, [view, editingEntryId, title, body, setJournalDraft]);
+
   // Clean up object URLs & active mic streams on unmount or view exit
   useEffect(() => {
     return () => {
@@ -295,6 +308,8 @@ export const PersonalJournal: React.FC = () => {
       promptUsed: '',
       linkedGoalId: undefined,
       editingEntryId: null,
+      draftTitle: '',
+      draftBody: '',
     }));
   };
 

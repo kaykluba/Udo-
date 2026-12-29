@@ -181,7 +181,7 @@ export const ImmersiveSessionShell: React.FC<ImmersiveSessionShellProps> = ({
 
       {/* Safe-area top chrome (auto-fades cleanly when immersed) */}
       <header
-        className={`relative z-20 flex items-center justify-between gap-3 px-4 sm:px-8 pt-[max(1rem,env(safe-area-inset-top))] transition-all duration-500 ${topChromeVisibilityClass}`}
+        className={`relative z-20 flex items-center justify-between gap-3 px-4 sm:px-8 pt-[max(0.65rem,env(safe-area-inset-top))] transition-all duration-500 ${topChromeVisibilityClass}`}
       >
         <button
           type="button"
@@ -199,13 +199,13 @@ export const ImmersiveSessionShell: React.FC<ImmersiveSessionShellProps> = ({
         {topRight ? <div className="shrink-0">{topRight}</div> : <div className="w-16 shrink-0" />}
       </header>
 
-      {/* Pure centered distraction-free practice stage */}
-      <main className="relative z-10 flex-1 flex flex-col items-center justify-center px-5 sm:px-8 py-2 min-h-0 overflow-y-auto">
+      {/* Pure centered distraction-free practice stage (clipped horizontally to prevent mobile scrollbar overlays) */}
+      <main className="relative z-10 flex-1 flex flex-col items-center justify-center px-4 sm:px-8 py-1 sm:py-2 min-h-0 overflow-x-hidden overflow-y-auto">
         {children}
       </main>
 
       {/* Bottom control dock & optional swipe indicator dots */}
-      <footer className="relative z-20 px-4 sm:px-8 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-2.5 bg-gradient-to-t from-black/55 via-black/20 to-transparent pt-4">
+      <footer className="relative z-20 px-3 sm:px-8 pb-[max(0.75rem,env(safe-area-inset-bottom))] space-y-1.5 sm:space-y-2.5 bg-gradient-to-t from-black/55 via-black/20 to-transparent pt-2 sm:pt-4">
         {swipeDots && swipeDots.count > 1 && (
           <div
             className="flex items-center justify-center gap-1"
@@ -237,16 +237,16 @@ export const ImmersiveSessionShell: React.FC<ImmersiveSessionShellProps> = ({
 
         {(bottomControls || showBottomBack) && (
           <div
-            className={`transition-all duration-500 flex flex-col items-center gap-2.5 ${chromeVisibilityClass}`}
+            className={`transition-all duration-500 flex flex-col items-center gap-1.5 sm:gap-2.5 ${chromeVisibilityClass}`}
           >
             {bottomControls}
             {showBottomBack && (
-              <div className="lg:hidden w-full max-w-2xl flex items-center justify-center pt-0.5">
+              <div className="lg:hidden w-full max-w-2xl flex items-center justify-center">
                 <button
                   type="button"
                   data-testid="immersive-bottom-back"
                   onClick={onBack}
-                  className="inline-flex items-center justify-center gap-1.5 min-h-[48px] px-5 py-2 rounded-full bg-black/42 hover:bg-black/60 border border-white/25 text-sm font-semibold text-white transition-colors cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-5 py-1.5 rounded-full bg-black/42 hover:bg-black/60 border border-white/25 text-xs sm:text-sm font-semibold text-white transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <ZenChevronLeftIcon className="w-4 h-4" />
                   <span>{backLabel === 'Go back' ? 'Back' : backLabel}</span>

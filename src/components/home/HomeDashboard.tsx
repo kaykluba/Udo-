@@ -17,6 +17,18 @@ import {
   getCurrentWeekDays,
   getDailyRecommendation,
 } from '../../utils/wellnessLogic';
+import {
+  computeStreakNudgeContext,
+  evaluateInAppStreakBanner,
+  normalizeReminderSettings,
+} from '../../utils/reminderEngine';
+import { CURATED_CHALLENGES } from '../../data/challengesCatalog';
+import {
+  buildChallengeReminderSnippet,
+  computeCalmLevel,
+  getNextUnlockedDayNumber,
+  getTodayLocalIso,
+} from '../../utils/challengeEngine';
 import { EditorialPosterCard, GradientHeroBanner } from '../ui/EditorialPrimitives';
 import {
   AnimatedCounter,
@@ -109,6 +121,11 @@ export const HomeDashboard: React.FC = () => {
     setAlbumReturnView,
     startAlbumTrack,
     toggleFavorite,
+    updatePreferences,
+    activeChallenge,
+    customChallenges,
+    challengeXp,
+    startChallenge,
     showToast,
   } = useWellness();
 
@@ -129,6 +146,30 @@ export const HomeDashboard: React.FC = () => {
   );
   const todayIso = new Date().toISOString().slice(0, 10);
   const inspiration = DAILY_INSPIRATIONS[new Date().getDate() % DAILY_INSPIRATIONS.length];
+  const normNotif = normalizeReminderSettings(preferences.notifications);
+  const nudgeCtx = computeStreakNudgeContext(
+    completedSessions,
+    journalEntries,
+    moodLog,
+    new Date(),
+    normNotif.streakRescueTime
+  );
+  const inAppNudge = evaluateInAppStreakBanner(nudgeCtx, normNotif, new Date());
+  const localTodayIso = getTodayLocalIso(new Date());
+  const allChallenges = [...CURATED_CHALLENGES, ...(customChallenges || [])];
+  const activeChallengeObj = activeChallenge
+    ? allChallenges.find((c) => c.id === activeChallenge.challengeId) || null
+    : null;
+  const activeChallengeNext =
+    activeChallengeObj && activeChallenge
+      ? getNextUnlockedDayNumber(activeChallengeObj, activeChallenge, localTodayIso)
+      : null;
+  const challengeSnippet = buildChallengeReminderSnippet(
+    activeChallengeObj,
+    activeChallenge,
+    localTodayIso
+  );
+  const calmLevel = computeCalmLevel(challengeXp || 0);
 
   const weekDays = getCurrentWeekDays(todayIso);
   const activeJourney =
@@ -343,7 +384,115 @@ export const HomeDashboard: React.FC = () => {
             <ZenPlusIcon className="w-3.5 h-3.5" />
           </span>
         </button>
+
+        {inAppNudge.visible && (
+          <div
+            role="status"
+            data-testid="in-app-streak-nudge"
+            className="rounded-[20px] border border-[var(--pc-accent)]/35 bg-[var(--pc-mist)]/85 px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          >
+            <div className="min-w-0 space-y-0.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--pc-accent)]">
+                  {challengeSnippet ? challengeSnippet.badge : inAppNudge.badgeLabel}
+                </span>
+              </div>
+              <div className="text-sm font-semibold text-[var(--pc-charcoal)] leading-snug">
+                {challengeSnippet ? challengeSnippet.title : inAppNudge.title}
+              </div>
+              <p className="text-xs text-[var(--pc-muted)] leading-relaxed">
+                {challengeSnippet ? challengeSnippet.body : inAppNudge.body}
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0 flex-wrap">
+              <PrimaryButton
+                onClick={() => {
+                  if (challengeSnippet && activeChallengeObj) {
+                    navigate('challenge-detail', { tab: 'practice', id: activeChallengeObj.id });
+                    return;
+                  }
+                  audioEngine.unlockAudio();
+                  setSelectedBreathingId(BREATHING_PATTERNS[0].id);
+                  navigate('breathing-active', { tab: 'practice', id: BREATHING_PATTERNS[0].id });
+                }}
+              >
+                {challengeSnippet ? 'Open Day' : inAppNudge.ctaLabel}
+              </PrimaryButton>
+              <button
+                type="button"
+                onClick={() =>
+                  updatePreferences((p) => ({
+                    ...p,
+                    notifications: {
+                      ...p.notifications,
+                      lastNudgeDismissedDate: nudgeCtx.localDateIso,
+                    },
+                  }))
+                }
+                className="min-h-[38px] px-2.5 rounded-lg text-xs font-medium text-[var(--pc-muted)] hover:text-[var(--pc-charcoal)] hover:bg-[var(--pc-hover)] cursor-pointer transition-colors"
+              >
+                Later
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('profile-notifications', { tab: 'profile' })}
+                className="min-h-[38px] px-2 rounded-lg text-xs font-medium text-[var(--pc-accent)] hover:underline cursor-pointer"
+              >
+                Tune
+              </button>
+            </div>
+          </div>
+        )}
       </header>
+
+      {/* Guided Challenge Spotlight / Active Today's Quest */}
+      <SurfaceCard
+        className="bg-[var(--pc-mist)]/65 border-[var(--pc-accent)]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5"
+        data-testid="home-challenge-card"
+      >
+        <div className="space-y-1 min-w-0">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--pc-accent)]">
+            {activeChallengeObj
+              ? `Active Challenge · Lv ${calmLevel.level} ${calmLevel.title}`
+              : `Starter Challenge · Lv ${calmLevel.level} ${calmLevel.title}`}
+          </div>
+          <div className="text-base font-display font-semibold text-[var(--pc-charcoal)] leading-snug">
+            {activeChallengeObj ? activeChallengeObj.title : '7-Day Change Your Life'}
+          </div>
+          <p className="text-xs text-[var(--pc-muted)] leading-relaxed">
+            {activeChallengeObj && activeChallengeNext
+              ? activeChallenge?.isPaused
+                ? `Paused at ${activeChallengeNext.completedCount}/${activeChallengeObj.durationDays} days. Resume whenever ready.`
+                : activeChallengeNext.status === 'locked-until-tomorrow'
+                ? `Done for today (${activeChallengeNext.completedCount}/${activeChallengeObj.durationDays})! Next day unlocks tomorrow.`
+                : activeChallengeNext.day
+                ? `Day ${activeChallengeNext.day.dayNumber}: ${activeChallengeNext.day.title} (${activeChallengeNext.day.durationMinutes} min · +${activeChallengeObj.xpPerDay} XP)`
+                : `${activeChallengeNext.completedCount}/${activeChallengeObj.durationDays} days completed.`
+              : 'Not sure where to start? Take a guided 5-minute-a-day tour through breathing, sound, yoga, mood & habits.'}
+          </p>
+        </div>
+        <div className="flex items-center gap-2 shrink-0 flex-wrap">
+          {activeChallengeObj ? (
+            <PrimaryButton
+              onClick={() => navigate('challenge-detail', { tab: 'practice', id: activeChallengeObj.id })}
+            >
+              {activeChallengeNext?.status === 'unlocked' ? `Day ${activeChallengeNext.day?.dayNumber}` : 'View Path'}
+            </PrimaryButton>
+          ) : (
+            <PrimaryButton
+              onClick={() => {
+                startChallenge(CURATED_CHALLENGES[0].id);
+                navigate('challenge-detail', { tab: 'practice', id: CURATED_CHALLENGES[0].id });
+              }}
+            >
+              Start 7 Days
+            </PrimaryButton>
+          )}
+          <SecondaryButton onClick={() => navigate('challenges-hub', { tab: 'practice' })}>
+            All Challenges
+          </SecondaryButton>
+        </div>
+      </SurfaceCard>
 
       {/* Primary Daily Focus Poster + Quick 3-Minute Breath & Resume */}
       <RevealGlide delay={0.04}>

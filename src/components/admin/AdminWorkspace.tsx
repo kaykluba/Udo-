@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useWellness } from '../../context/WellnessContext';
 import { useMobileThumbBar } from '../../context/MobileThumbBarContext';
-import { AdminContentItem, ExperienceLevel, UserRole } from '../../types/wellness';
+import { AdminContentItem, ChallengeSuggestion, ExperienceLevel, UserRole } from '../../types/wellness';
 import {
   CalmButton,
   ErrorBanner,
@@ -22,6 +22,8 @@ import {
   ZenScrollIcon,
   ZenShieldAlertIcon,
 } from '../ui/ZenIcons';
+import { AdminErrorLogsPanel } from './AdminErrorLogsPanel';
+import { summarizeErrorLogs } from '../../utils/errorLogStore';
 
 export const AdminWorkspace: React.FC = () => {
   const {
@@ -32,18 +34,25 @@ export const AdminWorkspace: React.FC = () => {
     adminContent,
     adminUsers,
     auditLogs,
+    errorLogs,
     adminError,
     editingContentId,
     setEditingContentId,
     fetchAdminOverview,
+    fetchAdminErrorLogs,
+    toggleAdminErrorResolved,
+    clearAdminErrorLogs,
     saveAdminContent,
     reviewAdminContent,
     updateAdminUser,
+    showToast,
   } = useWellness();
 
   const [studioFilter, setStudioFilter] = useState<string>('All');
   const [userSearch, setUserSearch] = useState<string>('');
   const [reviewNote, setReviewNote] = useState<string>('');
+  const [challengeSuggestions, setChallengeSuggestions] = useState<ChallengeSuggestion[]>([]);
+  const [suggestionsBusyId, setSuggestionsBusyId] = useState<string | null>(null);
 
   // Editor state (Screen 59)
   const existingItem = editingContentId
@@ -88,12 +97,78 @@ export const AdminWorkspace: React.FC = () => {
     }
   }, [existingItem, view]);
 
+  const isSuperAdmin = ['Admin', 'SuperAdmin'].includes(profile.role);
+  const errorSummary = summarizeErrorLogs(errorLogs);
+
+  useEffect(() => {
+    if (isSuperAdmin && (view === 'admin-errors' || view === 'admin-dashboard')) {
+      void fetchAdminErrorLogs();
+    }
+    if (view === 'admin-review' || view === 'admin-dashboard') {
+      void fetch('/api/admin/challenge-suggestions', {
+        headers: {
+          'x-user-role': profile.role,
+          'x-user-actor': profile.name || 'Admin',
+        },
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data: { suggestions?: ChallengeSuggestion[] } | null) => {
+          if (data && Array.isArray(data.suggestions)) {
+            setChallengeSuggestions(data.suggestions);
+          }
+        })
+        .catch(() => {});
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isSuperAdmin, view, profile.role]);
+
+  const handleUpdateSuggestionStatus = async (
+    id: string,
+    status: ChallengeSuggestion['status']
+  ) => {
+    setSuggestionsBusyId(id);
+    try {
+      const res = await fetch(`/api/admin/challenge-suggestions/${id}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-user-role': profile.role,
+          'x-user-actor': profile.name || 'Admin',
+        },
+        body: JSON.stringify({ status }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { suggestions?: ChallengeSuggestion[] };
+        if (Array.isArray(data.suggestions)) {
+          setChallengeSuggestions(data.suggestions);
+        }
+        showToast(`Suggestion marked ${status}.`, 'success');
+      } else {
+        showToast('Could not update suggestion status.', 'warning');
+      }
+    } finally {
+      setSuggestionsBusyId(null);
+    }
+  };
+
   const adminNav = [
     { id: 'admin-dashboard' as const, label: 'Overview', icon: ZenSanctuaryGridIcon },
     { id: 'admin-content' as const, label: 'Content Library', icon: ZenEditIcon },
     { id: 'admin-review' as const, label: 'Content Review', icon: ZenFileCheckIcon },
     { id: 'admin-users' as const, label: 'User Management', icon: ZenCommunityIcon },
     { id: 'admin-logs' as const, label: 'Audit Logs', icon: ZenScrollIcon },
+    ...(isSuperAdmin
+      ? [
+          {
+            id: 'admin-errors' as const,
+            label:
+              errorSummary.unresolved > 0
+                ? `Error Logs (${errorSummary.unresolved})`
+                : 'Error Logs',
+            icon: ZenShieldAlertIcon,
+          },
+        ]
+      : []),
   ];
 
   const isPrivileged = ['Admin', 'SuperAdmin', 'Reviewer', 'Instructor', 'Creator'].includes(
@@ -120,7 +195,10 @@ export const AdminWorkspace: React.FC = () => {
               },
             },
           }
-        : view === 'admin-review' || view === 'admin-users' || view === 'admin-logs'
+        : view === 'admin-review' ||
+            view === 'admin-users' ||
+            view === 'admin-logs' ||
+            view === 'admin-errors'
           ? {
               back: {
                 label: 'Overview',
@@ -302,6 +380,35 @@ export const AdminWorkspace: React.FC = () => {
               </div>
             </SurfaceCard>
           </div>
+
+          {isSuperAdmin && (
+            <SurfaceCard className="flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <ZenShieldAlertIcon
+                  className={`w-5 h-5 mt-0.5 ${
+                    errorSummary.fatal > 0
+                      ? 'text-rose-700 dark:text-rose-400'
+                      : errorSummary.unresolved > 0
+                        ? 'text-amber-700 dark:text-[#D4AF37]'
+                        : 'text-[#1B3B2B] dark:text-[#8FB9A3]'
+                  }`}
+                />
+                <div>
+                  <div className="text-sm font-medium text-[var(--pc-charcoal)]">
+                    Application Error Logs (Super User)
+                  </div>
+                  <p className="text-xs text-[var(--pc-muted)] mt-0.5">
+                    {errorSummary.unresolved === 0
+                      ? 'No unresolved runtime, audio, WebGL, or screen errors recorded.'
+                      : `${errorSummary.unresolved} unresolved (${errorSummary.fatal} fatal) across ${errorSummary.total} total entries.`}
+                  </p>
+                </div>
+              </div>
+              <SecondaryButton onClick={() => navigate('admin-errors', { tab: 'profile' })}>
+                Inspect Error Logs
+              </SecondaryButton>
+            </SurfaceCard>
+          )}
         </div>
       )}
 
@@ -580,6 +687,61 @@ export const AdminWorkspace: React.FC = () => {
               </SurfaceCard>
             ))}
           </div>
+
+          <div className="pt-4 border-t border-[var(--pc-border)] space-y-3">
+            <div>
+              <h3 className="text-sm font-semibold text-[var(--pc-charcoal)]">
+                Community Challenge Suggestions ({challengeSuggestions.length})
+              </h3>
+              <p className="text-xs text-[var(--pc-muted)]">
+                Ideas submitted by members from the Challenges Hub.
+              </p>
+            </div>
+            {challengeSuggestions.length === 0 ? (
+              <SurfaceCard padding="sm" className="text-xs text-[var(--pc-muted)]">
+                No challenge suggestions yet.
+              </SurfaceCard>
+            ) : (
+              <div className="space-y-2.5">
+                {challengeSuggestions.map((sug) => (
+                  <SurfaceCard key={sug.id} padding="sm" className="space-y-2">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <div className="text-sm font-semibold text-[var(--pc-charcoal)]">
+                          {sug.title}{' '}
+                          <span className="text-xs font-normal text-[var(--pc-muted)]">
+                            · {sug.durationDays}d · {sug.category}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-[var(--pc-muted)]">
+                          By {sug.submittedBy} · Status: <strong>{sug.status}</strong>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {(['Reviewed', 'Planned', 'Dismissed'] as const).map((nextStatus) => (
+                          <button
+                            key={nextStatus}
+                            type="button"
+                            disabled={suggestionsBusyId === sug.id || sug.status === nextStatus}
+                            onClick={() => void handleUpdateSuggestionStatus(sug.id, nextStatus)}
+                            className="min-h-[32px] px-2.5 rounded-lg border border-[var(--pc-border)] text-[11px] font-medium text-[var(--pc-charcoal)] hover:bg-[var(--pc-hover)] disabled:opacity-45 cursor-pointer"
+                          >
+                            {nextStatus}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <p className="text-xs text-[var(--pc-muted)]">{sug.why}</p>
+                    {sug.sampleDay && (
+                      <p className="text-[11px] text-[var(--pc-accent)]">
+                        Sample Day 1: {sug.sampleDay}
+                      </p>
+                    )}
+                  </SurfaceCard>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       )}
 
@@ -688,6 +850,35 @@ export const AdminWorkspace: React.FC = () => {
           </table>
         </SurfaceCard>
       )}
+      {/* Screen 63 — Super-User Error Logs */}
+      {view === 'admin-errors' &&
+        (isSuperAdmin ? (
+          <AdminErrorLogsPanel
+            logs={errorLogs}
+            onToggleResolved={(id, resolved) => void toggleAdminErrorResolved(id, resolved)}
+            onClearResolved={() => void clearAdminErrorLogs('resolved')}
+            onClearAll={() => void clearAdminErrorLogs('all')}
+            onRefresh={() => void fetchAdminErrorLogs()}
+            onNotify={(msg, tone) => showToast(msg, tone)}
+          />
+        ) : (
+          <SurfaceCard className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <ZenShieldAlertIcon className="w-6 h-6 text-[#B38B32] dark:text-[#D4AF37] mt-0.5" />
+              <div>
+                <div className="text-sm font-medium text-[var(--pc-charcoal)]">
+                  Super User Access Required
+                </div>
+                <p className="text-xs text-[var(--pc-muted)] mt-0.5">
+                  Application Error Logs are restricted to Admin and SuperAdmin accounts.
+                </p>
+              </div>
+            </div>
+            <PrimaryButton onClick={() => updateProfile({ role: 'Admin' })}>
+              Switch to Admin Role
+            </PrimaryButton>
+          </SurfaceCard>
+        ))}
     </div>
   );
 };

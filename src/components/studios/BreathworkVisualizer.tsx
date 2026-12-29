@@ -200,7 +200,6 @@ export const BreathworkVisualizer: React.FC<BreathworkVisualizerProps> = ({
   const haloRef = useRef<HTMLDivElement | null>(null);
   const rippleRef = useRef<HTMLDivElement | null>(null);
   const roseCanvasRef = useRef<HTMLCanvasElement | null>(null);
-  const roseHeartOverlayRef = useRef<HTMLDivElement | null>(null);
   const circleArcRef = useRef<SVGCircleElement | null>(null);
   const circleDotRef = useRef<SVGGElement | null>(null);
   const waveFrontRef = useRef<SVGPathElement | null>(null);
@@ -292,11 +291,6 @@ export const BreathworkVisualizer: React.FC<BreathworkVisualizerProps> = ({
             draw3DRoseFrame(ctx, cssW, cssH, b, rosePalette);
           }
         }
-
-        if (roseHeartOverlayRef.current) {
-          const numScale = 0.9 + b * 0.14;
-          roseHeartOverlayRef.current.style.transform = `scale(${numScale.toFixed(4)})`;
-        }
       } else if (visualMode === 'circle') {
         if (circleArcRef.current) {
           const offset = 352 * (1 - effectiveProgress);
@@ -348,14 +342,31 @@ export const BreathworkVisualizer: React.FC<BreathworkVisualizerProps> = ({
 
     let rafId = 0;
     const tick = (now: number) => {
+      if (document.visibilityState === 'hidden') {
+        rafId = 0;
+        return;
+      }
       const elapsed = baseElapsed + (now - startPerf) / 1000;
       applyFrame(elapsed);
       rafId = window.requestAnimationFrame(tick);
     };
-
-    rafId = window.requestAnimationFrame(tick);
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        if (rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else if (!rafId) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    if (document.visibilityState !== 'hidden') {
+      rafId = window.requestAnimationFrame(tick);
+    }
     return () => {
-      window.cancelAnimationFrame(rafId);
+      document.removeEventListener('visibilitychange', onVisibility);
+      if (rafId) window.cancelAnimationFrame(rafId);
     };
   }, [
     pattern,
@@ -374,7 +385,7 @@ export const BreathworkVisualizer: React.FC<BreathworkVisualizerProps> = ({
   return (
     <div
       ref={containerRef}
-      className="relative z-10 flex items-center justify-center w-72 h-72 sm:w-[340px] sm:h-[340px]"
+      className="relative z-10 flex items-center justify-center w-[min(220px,33dvh)] h-[min(220px,33dvh)] sm:w-[300px] sm:h-[300px] lg:w-[340px] lg:h-[340px] shrink-0"
       data-testid={`breathing-visual-${visualMode}`}
       data-element-visual={elementMeta.id}
     >
@@ -384,7 +395,7 @@ export const BreathworkVisualizer: React.FC<BreathworkVisualizerProps> = ({
           <svg
             ref={bgFolRef}
             viewBox="0 0 600 600"
-            className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[560px] h-[560px] sm:w-[700px] sm:h-[700px] opacity-[0.11] will-change-transform"
+            className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[min(96vw,400px)] h-[min(96vw,400px)] sm:w-[660px] sm:h-[660px] opacity-[0.11] will-change-transform"
             aria-hidden="true"
           >
             <defs>
@@ -531,24 +542,11 @@ export const BreathworkVisualizer: React.FC<BreathworkVisualizerProps> = ({
             className="pointer-events-none absolute inset-0 z-[15] w-full h-full"
             aria-hidden="true"
           />
-
-          {/* Crisp Countdown Numeral Inside the Luminous Heart of the Rose */}
-          <div
-            ref={roseHeartOverlayRef}
-            className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center will-change-transform"
-          >
-            <span
-              ref={countdownRef}
-              className="font-display text-4xl sm:text-[42px] font-semibold text-[#FFFDF7] tabular-nums drop-shadow-[0_2px_10px_rgba(45,1,10,0.92)]"
-            >
-              {initialPhase.phaseRemaining}
-            </span>
-          </div>
         </div>
       )}
 
       {visualMode === 'circle' && (
-        <div className="relative flex items-center justify-center w-60 h-60">
+        <div className="relative flex items-center justify-center w-full h-full max-w-[240px] max-h-[240px]">
           <svg viewBox="0 0 140 140" className="w-full h-full -rotate-90" aria-hidden="true">
             <circle
               cx="70"
@@ -599,7 +597,7 @@ export const BreathworkVisualizer: React.FC<BreathworkVisualizerProps> = ({
       )}
 
       {visualMode === 'wave' && (
-        <div className="w-56 h-56 rounded-full border border-white/25 overflow-hidden relative bg-white/10 flex items-center justify-center shadow-inner">
+        <div className="w-full h-full max-w-[224px] max-h-[224px] rounded-full border border-white/25 overflow-hidden relative bg-white/10 flex items-center justify-center shadow-inner">
           <svg viewBox="0 0 200 200" className="absolute inset-0 w-full h-full" aria-hidden="true">
             <defs>
               <linearGradient id={tideGradId} x1="0" y1="0" x2="0" y2="1">
@@ -630,7 +628,7 @@ export const BreathworkVisualizer: React.FC<BreathworkVisualizerProps> = ({
       )}
 
       {visualMode === 'light' && (
-        <div className="relative flex items-center justify-center w-60 h-60">
+        <div className="relative flex items-center justify-center w-full h-full max-w-[240px] max-h-[240px]">
           <div
             ref={lanternOuterRef}
             className="absolute inset-2 rounded-full will-change-transform"

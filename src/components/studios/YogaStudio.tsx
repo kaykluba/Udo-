@@ -611,7 +611,7 @@ export const YogaStudio: React.FC = () => {
           </div>
         }
         bottomControls={
-          <div className="w-full max-w-2xl flex flex-wrap items-center justify-center gap-2">
+          <div className="w-full max-w-2xl flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
             <button
               type="button"
               disabled={poseIdx === 0}
@@ -620,7 +620,7 @@ export const YogaStudio: React.FC = () => {
                 setPoseIdx(poseIdx - 1);
                 setPoseSecondsLeft(prevPose.durationSec);
               }}
-              className="inline-flex items-center gap-1 min-h-[48px] px-4 py-2 rounded-full bg-black/32 hover:bg-black/48 disabled:opacity-40 border border-white/20 text-xs font-semibold text-white cursor-pointer"
+              className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[48px] px-3.5 sm:px-4 py-1.5 rounded-full bg-black/32 hover:bg-black/48 disabled:opacity-40 border border-white/20 text-xs font-semibold text-white cursor-pointer"
             >
               <ZenChevronLeftIcon className="w-4 h-4" />
               Prev
@@ -629,7 +629,7 @@ export const YogaStudio: React.FC = () => {
             <button
               type="button"
               onClick={() => setIsPaused((p) => !p)}
-              className="inline-flex items-center gap-2 min-h-[48px] px-6 py-2.5 rounded-full bg-white text-[#16133B] text-sm font-semibold shadow-lg hover:scale-[1.02] active:scale-[0.98] transition-transform cursor-pointer"
+              className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-[48px] px-5 sm:px-6 py-2 rounded-full bg-white text-[#16133B] text-sm font-semibold shadow-lg hover:scale-[1.02] active:scale-[0.98] transition-transform cursor-pointer"
             >
               {isPaused ? <ZenPlayIcon filled className="w-5 h-5" /> : <ZenPauseIcon className="w-5 h-5" />}
               {isPaused ? 'Resume' : 'Pause'}
@@ -648,7 +648,7 @@ export const YogaStudio: React.FC = () => {
                   navigate('yoga-complete', { tab: 'practice' });
                 }
               }}
-              className="inline-flex items-center gap-1 min-h-[48px] px-4 py-2 rounded-full bg-black/32 hover:bg-black/48 border border-white/20 text-xs font-semibold text-white cursor-pointer"
+              className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[48px] px-3.5 sm:px-4 py-1.5 rounded-full bg-black/32 hover:bg-black/48 border border-white/20 text-xs font-semibold text-white cursor-pointer"
             >
               <span>{poseIdx + 1 < programme.poses.length ? 'Next' : 'Finish'}</span>
               <ZenChevronRightIcon className="w-4 h-4" />
@@ -658,7 +658,7 @@ export const YogaStudio: React.FC = () => {
               type="button"
               aria-pressed={showModification}
               onClick={() => setShowModification((m) => !m)}
-              className={`inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-full border text-xs font-semibold cursor-pointer transition-colors ${
+              className={`inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-1.5 rounded-full border text-xs font-semibold cursor-pointer transition-colors ${
                 showModification
                   ? 'bg-white text-[#16133B] border-white'
                   : 'bg-black/32 hover:bg-black/48 text-white border-white/20'
@@ -672,7 +672,7 @@ export const YogaStudio: React.FC = () => {
               type="button"
               aria-pressed={voiceCoachOn}
               onClick={() => setVoiceCoachOn((v) => !v)}
-              className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-full bg-black/32 hover:bg-black/48 border border-white/20 text-xs font-semibold text-white cursor-pointer"
+              className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-1.5 rounded-full bg-black/32 hover:bg-black/48 border border-white/20 text-xs font-semibold text-white cursor-pointer"
             >
               {voiceCoachOn ? <ZenVolumeOnIcon className="w-4 h-4" /> : <ZenVolumeOffIcon className="w-4 h-4" />}
               {voiceCoachOn ? 'Voice On' : 'Muted'}
@@ -681,8 +681,8 @@ export const YogaStudio: React.FC = () => {
         }
         footerNote="Move gently within comfort · Tap anywhere to toggle pose controls"
       >
-        <div className="w-full max-w-lg mx-auto flex flex-col items-center text-center space-y-5">
-          <div className="w-full rounded-3xl bg-[#FAF8F2]/92 text-[#16133B] p-5 sm:p-6 shadow-2xl border border-white/35">
+        <div className="w-full max-w-lg mx-auto flex flex-col items-center text-center space-y-2.5 sm:space-y-5">
+          <div className="w-full max-w-[260px] sm:max-w-[380px] rounded-3xl bg-[#FAF8F2]/92 text-[#16133B] p-3 sm:p-6 shadow-2xl border border-white/35">
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
                 key={`${currentPose.id}-${showModification ? 'mod' : 'std'}`}
@@ -700,12 +700,12 @@ export const YogaStudio: React.FC = () => {
             </AnimatePresence>
           </div>
 
-          <div className="space-y-1.5">
-            <h2 className="font-display text-3xl sm:text-4xl font-semibold text-white">
+          <div className="space-y-1 sm:space-y-1.5">
+            <h2 className="font-display text-2xl sm:text-4xl font-semibold text-white leading-tight">
               {currentPose.name}
             </h2>
-            <div className="text-xs font-medium text-white/75">{currentPose.sanskrit}</div>
-            <p className="text-sm sm:text-base text-white/92 max-w-md mx-auto leading-relaxed pt-1">
+            <div className="text-[11px] sm:text-xs font-medium text-white/75">{currentPose.sanskrit}</div>
+            <p className="text-xs sm:text-base text-white/92 max-w-md mx-auto leading-snug sm:leading-relaxed pt-0.5 sm:pt-1">
               {showModification ? `Gentle option: ${currentPose.modification}` : currentPose.cue}
             </p>
           </div>

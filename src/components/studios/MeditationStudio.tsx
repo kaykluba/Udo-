@@ -493,7 +493,7 @@ export const MeditationStudio: React.FC = () => {
           </div>
         }
         bottomControls={
-          <div className="w-full max-w-2xl flex flex-wrap items-center justify-center gap-2">
+          <div className="w-full max-w-2xl flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={() => {
@@ -509,7 +509,7 @@ export const MeditationStudio: React.FC = () => {
                 }
                 setIsPaused((p) => !p);
               }}
-              className="inline-flex items-center gap-2 min-h-[48px] px-6 py-2.5 rounded-full bg-white text-[#16133B] font-semibold text-sm shadow-lg hover:scale-[1.02] active:scale-[0.98] transition-transform cursor-pointer"
+              className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-[48px] px-5 sm:px-6 py-2 rounded-full bg-white text-[#16133B] font-semibold text-sm shadow-lg hover:scale-[1.02] active:scale-[0.98] transition-transform cursor-pointer"
             >
               {isPaused ? (
                 <ZenPlayIcon filled className="w-5 h-5" />
@@ -528,7 +528,7 @@ export const MeditationStudio: React.FC = () => {
                 showToast(`Saved ${mins} min of meditation.`, 'success');
                 navigate('meditation-home', { tab: 'practice' });
               }}
-              className="inline-flex items-center gap-2 min-h-[48px] px-4 py-2.5 rounded-full bg-black/32 hover:bg-black/48 border border-white/20 text-white text-xs sm:text-sm font-semibold cursor-pointer"
+              className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-[48px] px-4 py-2 rounded-full bg-black/32 hover:bg-black/48 border border-white/20 text-white text-xs sm:text-sm font-semibold cursor-pointer"
             >
               <ZenStopIcon className="w-4 h-4" />
               End Session
@@ -540,7 +540,7 @@ export const MeditationStudio: React.FC = () => {
                 audioEngine.unlockAudio();
                 setVoiceNarration((v) => !v);
               }}
-              className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-full bg-black/32 hover:bg-black/48 border border-white/20 text-white text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-1.5 rounded-full bg-black/32 hover:bg-black/48 border border-white/20 text-white text-xs font-semibold cursor-pointer"
             >
               {voiceNarration ? (
                 <ZenVolumeOnIcon className="w-4 h-4" />
@@ -557,7 +557,7 @@ export const MeditationStudio: React.FC = () => {
                 audioEngine.unlockAudio();
                 setSpatial8DEnabled(!preferences.audio.spatial8DEnabled);
               }}
-              className={`inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-full border text-xs font-semibold cursor-pointer transition-colors ${
+              className={`inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-1.5 rounded-full border text-xs font-semibold cursor-pointer transition-colors ${
                 preferences.audio.spatial8DEnabled
                   ? 'bg-white text-[#16133B] border-white'
                   : 'bg-black/32 hover:bg-black/48 text-white border-white/20'
@@ -570,7 +570,7 @@ export const MeditationStudio: React.FC = () => {
             <button
               type="button"
               onClick={() => setShowTranscript((t) => !t)}
-              className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-full bg-black/32 hover:bg-black/48 border border-white/20 text-white text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-1.5 rounded-full bg-black/32 hover:bg-black/48 border border-white/20 text-white text-xs font-semibold cursor-pointer"
             >
               <ZenTranscriptIcon className="w-4 h-4" />
               {showTranscript ? 'Hide Text' : 'Captions'}
@@ -579,18 +579,18 @@ export const MeditationStudio: React.FC = () => {
         }
         footerNote="Controls fade gently so your awareness rests in the session"
       >
-        <div className="flex flex-col items-center justify-center text-center max-w-xl mx-auto space-y-6 pt-[18dvh] sm:pt-[20dvh] pb-2">
+        <div className="flex flex-col items-center justify-center text-center max-w-xl mx-auto space-y-3 sm:space-y-6 pt-[4dvh] sm:pt-[18dvh] pb-1">
           {/* Luminous subtle sound emblem without rigid box */}
           <div
-            className={`relative w-16 h-16 rounded-full bg-black/28 border border-white/25 flex items-center justify-center shadow-lg ${
+            className={`relative w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-black/28 border border-white/25 flex items-center justify-center shadow-lg ${
               !isPaused && !preferences.accessibility.reducedMotion ? 'udo-liquid-float' : ''
             }`}
           >
-            <ZenBowlIcon className="w-8 h-8 text-white" animated={!isPaused} />
+            <ZenBowlIcon className="w-7 h-7 sm:w-8 sm:h-8 text-white" animated={!isPaused} />
           </div>
 
-          <div className="space-y-4">
-            <h2 className="font-display text-3xl sm:text-4xl font-semibold text-white drop-shadow-md">
+          <div className="space-y-2.5 sm:space-y-4">
+            <h2 className="font-display text-2xl sm:text-4xl font-semibold text-white drop-shadow-md leading-tight">
               {session.title}
             </h2>
 
@@ -602,7 +602,7 @@ export const MeditationStudio: React.FC = () => {
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -4 }}
                   transition={{ duration: 0.28 }}
-                  className="font-display text-xl sm:text-2xl text-white/95 leading-relaxed max-w-lg mx-auto"
+                  className="font-display text-lg sm:text-2xl text-white/95 leading-snug sm:leading-relaxed max-w-lg mx-auto"
                 >
                   “{session.transcript[activePromptIdx] || session.transcript[0]}”
                 </motion.p>

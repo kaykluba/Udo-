@@ -1,0 +1,24 @@
+{
+  "loops": {
+    "frogs": "/audio/frogs.mp3",
+    "owls": "/audio/owls.mp3",
+    "crickets": "/audio/crickets.mp3",
+    "rain": "/audio/rain.mp3",
+    "fireplace": "/audio/fireplace.mp3",
+    "ocean": "/audio/ocean.mp3",
+    "water": "/audio/water.mp3",
+    "wind": "/audio/wind.mp3",
+    "thunder": "/audio/thunder.mp3",
+    "forest": "/audio/forest.mp3"
+  },
+  "instruments": {
+    "kalimba": { "url": "/audio/instruments/kalimba.mp3", "rootHz": 560.8 },
+    "balafon": { "url": "/audio/instruments/balafon.mp3", "rootHz": 522.2 },
+    "kora": { "url": "/audio/instruments/kora.mp3", "rootHz": 522.7 },
+    "flute": { "url": "/audio/instruments/flute.mp3", "rootHz": 587.0 },
+    "oud": { "url": "/audio/instruments/oud.mp3", "rootHz": 311.9 },
+    "instrumental": { "url": "/audio/instruments/piano.mp3", "rootHz": 392.4 },
+    "bowls": { "url": "/audio/instruments/bowl.mp3", "rootHz": 474.4 },
+    "udu": { "url": "/audio/instruments/udu.mp3", "rootHz": 143.8 }
+  }
+}

@@ -1016,6 +1016,97 @@ export const ZenNightHushIcon: React.FC<ZenIconProps> = ({
   </svg>
 );
 
+/** Mbira / Kalimba Wooden Thumb Piano Tines */
+export const ZenKalimbaIcon: React.FC<ZenIconProps> = ({
+  className = 'w-6 h-6',
+  animated = true,
+  ...props
+}) => (
+  <svg {...baseProps(className, props)}>
+    <rect x="4.5" y="4.5" width="15" height="15" rx="4" />
+    <circle cx="12" cy="14.2" r="2.2" className={animated ? 'zen-anim-breathe' : undefined} />
+    <path d="M8 4.8V10.6" className={animated ? 'zen-anim-pulse' : undefined} />
+    <path d="M10.6 4.8V11.8" className={animated ? 'zen-anim-pulse-delay' : undefined} />
+    <path d="M13.4 4.8V11.2" className={animated ? 'zen-anim-pulse' : undefined} />
+    <path d="M16 4.8V9.8" className={animated ? 'zen-anim-pulse-delay' : undefined} />
+  </svg>
+);
+
+/** West African Kora Calabash Harp-Lute */
+export const ZenKoraIcon: React.FC<ZenIconProps> = ({
+  className = 'w-6 h-6',
+  animated = true,
+  ...props
+}) => (
+  <svg {...baseProps(className, props)}>
+    <circle cx="12" cy="15" r="5" className={animated ? 'zen-anim-breathe' : undefined} />
+    <path d="M12 10V3.5" />
+    <path d="M8.5 11.2L12 4.8L15.5 11.2" className={animated ? 'zen-anim-sway' : undefined} />
+    <path d="M10.4 12.2L12 7.5L13.6 12.2" />
+    <circle cx="12" cy="15.2" r="1.1" />
+  </svg>
+);
+
+/** Warm Wooden Balafon & Gentle Gourd Pulse */
+export const ZenBalafonIcon: React.FC<ZenIconProps> = ({
+  className = 'w-6 h-6',
+  animated = true,
+  ...props
+}) => (
+  <svg {...baseProps(className, props)}>
+    <rect x="4" y="6" width="3" height="12" rx="1.2" className={animated ? 'zen-anim-pulse' : undefined} />
+    <rect x="8.6" y="7.4" width="3" height="9.2" rx="1.2" className={animated ? 'zen-anim-pulse-delay' : undefined} />
+    <rect x="13.2" y="8.8" width="3" height="6.4" rx="1.2" className={animated ? 'zen-anim-pulse' : undefined} />
+    <rect x="17.8" y="10" width="2.6" height="4" rx="1.1" className={animated ? 'zen-anim-pulse-delay' : undefined} />
+  </svg>
+);
+
+/** Fulani / Bamboo Reed Flute (Tambin) */
+export const ZenFluteIcon: React.FC<ZenIconProps> = ({
+  className = 'w-6 h-6',
+  animated = true,
+  ...props
+}) => (
+  <svg {...baseProps(className, props)}>
+    <path d="M3.5 16.5L18.5 5.5" className={animated ? 'zen-anim-sway' : undefined} />
+    <path d="M5.5 18.5L20.5 7.5" />
+    <circle cx="9.2" cy="14.2" r="0.8" />
+    <circle cx="12.2" cy="12" r="0.8" />
+    <circle cx="15.2" cy="9.8" r="0.8" />
+    <path d="M18.8 4.2C20.2 3.8 21 4.6 20.8 6" className={animated ? 'zen-anim-breathe' : undefined} />
+  </svg>
+);
+
+/** North African Oud Fretless Lute */
+export const ZenOudIcon: React.FC<ZenIconProps> = ({
+  className = 'w-6 h-6',
+  animated = true,
+  ...props
+}) => (
+  <svg {...baseProps(className, props)}>
+    <path
+      d="M8.5 12C5.2 13.5 4.2 17.5 6.8 19.6C9.5 21.7 14 19.8 15 16.2C15.7 13.6 14 11.4 11.5 10.6"
+      className={animated ? 'zen-anim-breathe' : undefined}
+    />
+    <path d="M13 11.2L19.5 4.5" />
+    <path d="M18.2 3.4L20.8 6" />
+    <circle cx="10.2" cy="15.6" r="1.4" />
+  </svg>
+);
+
+/** Clay Pot Udu & Talking Drum Heartbeat */
+export const ZenUduIcon: React.FC<ZenIconProps> = ({
+  className = 'w-6 h-6',
+  animated = true,
+  ...props
+}) => (
+  <svg {...baseProps(className, props)}>
+    <path d="M9.5 4.5H14.5L13.8 7.6C17.2 8.7 19 11.7 19 14.5C19 18.2 16 20.2 12 20.2C8 20.2 5 18.2 5 14.5C5 11.7 6.8 8.7 10.2 7.6L9.5 4.5Z" />
+    <circle cx="13.5" cy="14" r="2.2" className={animated ? 'zen-anim-pulse' : undefined} />
+    <path d="M9.5 4.5C9.5 5.2 14.5 5.2 14.5 4.5" />
+  </svg>
+);
+
 export const SOUND_STEM_ICON_MAP: Record<SoundSourceId, React.FC<ZenIconProps>> = {
   rain: ZenRainIcon,
   thunder: ZenThunderIcon,
@@ -1029,8 +1120,19 @@ export const SOUND_STEM_ICON_MAP: Record<SoundSourceId, React.FC<ZenIconProps>> 
   fireplace: ZenFireplaceIcon,
   bowls: ZenBowlIcon,
   instrumental: ZenHarmoniumIcon,
+  kalimba: ZenKalimbaIcon,
+  kora: ZenKoraIcon,
+  balafon: ZenBalafonIcon,
+  flute: ZenFluteIcon,
+  oud: ZenOudIcon,
+  udu: ZenUduIcon,
   night: ZenNightHushIcon,
 };
+
+export function getSoundStemIcon(id: string | undefined | null): React.FC<ZenIconProps> {
+  if (!id) return ZenBowlIcon;
+  return SOUND_STEM_ICON_MAP[id as SoundSourceId] || ZenBowlIcon;
+}
 
 /** Live Animated Audio Equalizer Bars for Active Soothing Players */
 export const EqualizerBars: React.FC<{

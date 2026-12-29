@@ -12,6 +12,7 @@ import { useMobileThumbBar } from '../../context/MobileThumbBarContext';
 import { audioEngine } from '../../utils/audioEngine';
 import { formatTimeMMSS, SPATIAL_AUDIO_MODES } from '../../utils/wellnessLogic';
 import { ImmersiveSessionShell } from '../visuals/ImmersiveSessionShell';
+import { HeadphoneTipBanner } from '../audio/HeadphoneTipBanner';
 import { FullBleedStageBackdrop, GradientHeroBanner } from '../ui/EditorialPrimitives';
 import {
   PrimaryButton,
@@ -233,6 +234,12 @@ export const SleepStudio: React.FC = () => {
             </div>
           </div>
         </GradientHeroBanner>
+
+        <HeadphoneTipBanner
+          variant="night"
+          title="Best experienced with headphones"
+          message="Wear stereo headphones for the smoothest night hush, 8D depth, and gentle 3 Hz Delta drift. Keep volume soft for comfortable rest."
+        />
 
         {/* Sleep Albums Collection */}
         <section className="space-y-3">
@@ -555,12 +562,17 @@ export const SleepStudio: React.FC = () => {
             </button>
           </div>
         }
-        footerNote="Screen dims naturally as controls fade · Tap to adjust sleep timer"
+        footerNote="Best experienced with headphones · Screen dims naturally as controls fade"
         sheetOpen={sleepDrawerOpen}
         onCloseSheet={() => setSleepDrawerOpen(false)}
         sheetTitle="Sleep Sanctuary Controls"
         sheetContent={
           <div className="space-y-5">
+            <HeadphoneTipBanner
+              variant="overlay"
+              title="Use headphones for deepest calm"
+              message="Stereo headphones give you clean low-end warmth, accurate 3 Hz / 2 Hz binaural separation, and enveloping 8D spatial sound."
+            />
             {activeAlbum && (
               <div className="flex items-center justify-between gap-3">
                 <button
@@ -708,18 +720,18 @@ export const SleepStudio: React.FC = () => {
           </div>
         }
       >
-        <div className="max-w-lg mx-auto flex flex-col items-center text-center space-y-4 pt-[26dvh] sm:pt-[28dvh] pb-2">
+        <div className="max-w-lg mx-auto flex flex-col items-center text-center space-y-3 sm:space-y-4 pt-[8dvh] sm:pt-[22dvh] pb-1">
           {!activeAlbum && (
-            <div className="w-14 h-14 rounded-full bg-black/28 border border-white/20 flex items-center justify-center shadow-lg">
-              <ZenMoonIcon className="w-7 h-7 text-white" />
+            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-black/28 border border-white/20 flex items-center justify-center shadow-lg">
+              <ZenMoonIcon className="w-6 h-6 sm:w-7 sm:h-7 text-white" />
             </div>
           )}
 
-          <div className="space-y-2">
+          <div className="space-y-1.5 sm:space-y-2">
             <div className="text-xs font-semibold uppercase tracking-wider text-white/80 drop-shadow-sm">
               {audioState.subtitle}
             </div>
-            <h2 className="font-display text-3xl sm:text-5xl font-semibold text-white drop-shadow-md">
+            <h2 className="font-display text-3xl sm:text-5xl font-semibold text-white drop-shadow-md leading-tight">
               {audioState.title}
             </h2>
             <p className="text-xs sm:text-sm text-white/85 drop-shadow-sm">

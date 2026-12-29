@@ -67,7 +67,12 @@ export type StudioView =
   | 'admin-editor'
   | 'admin-review'
   | 'admin-users'
-  | 'admin-logs';
+  | 'admin-logs'
+  | 'admin-errors'
+  | 'challenges-hub'
+  | 'challenge-detail'
+  | 'challenge-create'
+  | 'challenge-suggest';
 
 export type MoodId =
   | 'calm'
@@ -173,9 +178,24 @@ export type SoundSourceId =
   | 'fireplace'
   | 'bowls'
   | 'instrumental'
+  | 'kalimba'
+  | 'kora'
+  | 'balafon'
+  | 'flute'
+  | 'oud'
+  | 'udu'
   | 'night';
 
-export type SoundLayerGroup = 'Weather & Water' | 'Night Wildlife' | 'Acoustic & Rest';
+export type SoundLayerGroup =
+  | 'Weather & Water'
+  | 'Night Wildlife'
+  | 'Melody & Heritage'
+  | 'Acoustic & Rest';
+
+export type MelodyMood = 'balanced' | 'ambient' | 'african';
+export type MelodyPhasingMode = 'story-circle' | 'weave';
+export type TimeSignature = '2/4' | '3/4' | '4/4';
+export type SongThemeId = 'sahel-dawn' | 'tizita-reflection' | 'evening-kumbengo';
 
 export interface SoundTrack {
   id: SoundSourceId;
@@ -456,7 +476,88 @@ export type ZodiacSign =
   | 'Aquarius'
   | 'Pisces';
 
-export type SpatialAudioMode = 'stage-3d' | 'swirl-360' | 'warm-drift';
+export type SpatialAudioMode = 'stage-3d' | 'swirl-360' | 'warm-drift' | 'awareness-orbit';
+
+export type ReminderTone = 'gentle' | 'warm' | 'playful';
+
+export interface ReminderAlarmSlot {
+  id: string;
+  label: string;
+  time: string;
+  enabled: boolean;
+  kind: 'daily' | 'session' | 'habit' | 'sleep';
+}
+
+export type ChallengeCategory = 'Starter' | 'Sleep' | 'Calm' | 'Focus' | 'Habits' | 'Custom';
+
+export type ChallengeStepStudio =
+  | 'Breathing'
+  | 'Yoga'
+  | 'Meditation'
+  | 'Sound'
+  | 'Sleep'
+  | 'Journal'
+  | 'Habit'
+  | 'Affirmation'
+  | 'Goals'
+  | 'Mood';
+
+export interface ChallengeDayStep {
+  dayNumber: number;
+  title: string;
+  subtitle: string;
+  durationMinutes: number;
+  studio: ChallengeStepStudio;
+  targetView: StudioView;
+  targetId?: string;
+  tip?: string;
+}
+
+export interface GuidedChallenge {
+  id: string;
+  title: string;
+  tagline: string;
+  description: string;
+  category: ChallengeCategory;
+  durationDays: number;
+  difficulty: 'Gentle' | 'Balanced' | 'Deep';
+  badgeName: string;
+  xpPerDay: number;
+  completionBonusXp: number;
+  featured?: boolean;
+  isCustom?: boolean;
+  createdAt?: string;
+  days: ChallengeDayStep[];
+}
+
+export interface ActiveChallengeState {
+  challengeId: string;
+  startedAtIso: string;
+  completedDays: number[];
+  lastCompletedDateIso: string | null;
+  isPaused?: boolean;
+}
+
+export interface CompletedChallengeRecord {
+  challengeId: string;
+  title: string;
+  badgeName: string;
+  durationDays: number;
+  completedAtIso: string;
+  totalXpEarned: number;
+}
+
+export interface ChallengeSuggestion {
+  id: string;
+  title: string;
+  durationDays: number;
+  category: ChallengeCategory;
+  why: string;
+  sampleDay: string;
+  submittedBy: string;
+  status: 'Pending' | 'Reviewed' | 'Planned' | 'Dismissed';
+  createdAt: string;
+}
 
 export interface UserPreferences {
   interests: string[];
@@ -475,6 +576,16 @@ export interface UserPreferences {
     discreetLockScreen: boolean;
     permissionStatus?: 'granted' | 'denied' | 'default' | 'unsupported';
     lastScheduledAt?: string;
+    tone?: ReminderTone;
+    streakRescueEnabled?: boolean;
+    streakRescueTime?: string;
+    quietHoursEnabled?: boolean;
+    quietHoursStart?: string;
+    quietHoursEnd?: string;
+    customAlarms?: ReminderAlarmSlot[];
+    pushSubscribed?: boolean;
+    lastNudgeDismissedDate?: string;
+    lastInAppNudgeShownAt?: string;
   };
   audio: {
     defaultVolume: number;
@@ -486,6 +597,13 @@ export interface UserPreferences {
     monoCompatibleBinaural: boolean;
     spatial8DEnabled: boolean;
     spatial8DMode: SpatialAudioMode;
+    toneWarmth?: number;
+    melodyPresence?: number;
+    melodyMood?: MelodyMood;
+    melodyPhasing?: MelodyPhasingMode;
+    songThemeId?: SongThemeId;
+    timeSignature?: TimeSignature;
+    bpm?: number;
   };
   accessibility: {
     reducedMotion: boolean;

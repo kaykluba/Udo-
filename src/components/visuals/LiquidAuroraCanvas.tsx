@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { AURORA_PALETTES, AuroraThemeId } from '../../utils/wellnessLogic';
+import { normalizeErrorInput, recordAppError } from '../../utils/errorLogStore';
 
 interface LiquidAuroraCanvasProps {
   paletteId: AuroraThemeId;
@@ -10,20 +11,15 @@ interface LiquidAuroraCanvasProps {
   reducedMotion?: boolean;
 }
 
-function detectSoftwareGl(): boolean {
-  if (typeof document === 'undefined') return false;
+function isSoftwareGlContext(gl: WebGLRenderingContext | WebGL2RenderingContext | null): boolean {
+  if (!gl) return true;
   try {
-    const probeCanvas = document.createElement('canvas');
-    const gl = probeCanvas.getContext('webgl2') || probeCanvas.getContext('webgl');
-    if (!gl) return true;
     const dbg = gl.getExtension('WEBGL_debug_renderer_info');
     if (!dbg) return false;
     const renderer = String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '');
-    const isSoft = /SwiftShader|llvmpipe|Software Rasterizer|Mesa OffScreen/i.test(renderer);
-    gl.getExtension('WEBGL_lose_context')?.loseContext();
-    return isSoft;
+    return /SwiftShader|llvmpipe|Software Rasterizer|Mesa OffScreen|Subzero|WebKit WebGL/i.test(renderer);
   } catch {
-    return true;
+    return false;
   }
 }
 
@@ -56,7 +52,7 @@ const VERTEX_SHADER = `
 `;
 
 const FRAGMENT_SHADER = `
-  precision highp float;
+  precision mediump float;
 
   varying vec2 vUv;
 
@@ -89,7 +85,7 @@ const FRAGMENT_SHADER = `
     float v = 0.0;
     float a = 0.5;
     mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < 3; i++) {
       v += a * noise(p);
       p = rot * p * 1.95;
       a *= 0.5;
@@ -193,25 +189,32 @@ export const LiquidAuroraCanvas: React.FC<LiquidAuroraCanvasProps> = ({
     const mountEl = mountRef.current;
     if (!mountEl) return;
 
-    const isSoftwareGl = detectSoftwareGl();
-
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({
-        antialias: !isSoftwareGl,
-        powerPreference: 'high-performance',
+        antialias: false,
+        powerPreference: 'default',
         alpha: false,
       });
-    } catch {
+    } catch (err) {
+      const normalized = normalizeErrorInput(err, 'WebGL renderer initialization failed');
+      recordAppError({
+        severity: 'warning',
+        source: 'webgl',
+        message: normalized.message,
+        stack: normalized.stack,
+      });
       setWebglFallback(true);
       return;
     }
 
     const gl = renderer.getContext();
+    const isSoftwareGl = isSoftwareGlContext(gl);
     const initialW = Math.max(320, mountEl.clientWidth || window.innerWidth || 390);
     const initialH = Math.max(320, mountEl.clientHeight || window.innerHeight || 844);
 
-    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+    // Lower internal render scale on soft aurora backdrop to protect audio thread & battery
+    renderer.setPixelRatio(isSoftwareGl ? 0.5 : Math.min(window.devicePixelRatio || 1, 1.25));
     renderer.setSize(initialW, initialH);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -316,9 +319,16 @@ export const LiquidAuroraCanvas: React.FC<LiquidAuroraCanvasProps> = ({
     const onContextLost = (e: Event) => {
       e.preventDefault();
       contextLost = true;
+      setWebglFallback(true);
+      recordAppError({
+        severity: 'warning',
+        source: 'webgl',
+        message: 'WebGL context lost during immersive stage; switched to serene CSS aurora fallback.',
+      });
     };
     const onContextRestored = () => {
       contextLost = false;
+      setWebglFallback(false);
     };
     renderer.domElement.addEventListener('webglcontextlost', onContextLost);
     renderer.domElement.addEventListener('webglcontextrestored', onContextRestored);
@@ -356,11 +366,17 @@ export const LiquidAuroraCanvas: React.FC<LiquidAuroraCanvasProps> = ({
       window.setTimeout(poll, 16);
     };
 
+    let hiddenPaused = false;
     const renderLoop = (now: number) => {
       if (disposed) return;
+      if (document.visibilityState === 'hidden') {
+        hiddenPaused = true;
+        rafId = 0;
+        return;
+      }
       const rawDt = (now - lastTime) / 1000;
       lastTime = now;
-      const dt = Math.min(rawDt, 0.05);
+      const dt = Math.min(Math.max(rawDt, 0), 0.05);
 
       const dyn = dynamicRef.current;
       if (!dyn.paused) {
@@ -428,11 +444,28 @@ export const LiquidAuroraCanvas: React.FC<LiquidAuroraCanvasProps> = ({
       afterDraw(() => renderLoop(performance.now()));
     };
 
+    const onVisibilityChange = () => {
+      if (disposed) return;
+      if (document.visibilityState === 'hidden') {
+        if (rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        hiddenPaused = true;
+      } else if (hiddenPaused) {
+        hiddenPaused = false;
+        lastTime = performance.now();
+        rafId = window.requestAnimationFrame(renderLoop);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
     rafId = window.requestAnimationFrame(renderLoop);
 
     return () => {
       disposed = true;
       window.cancelAnimationFrame(rafId);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       resizeObserver?.disconnect();
       window.removeEventListener('resize', handleResize);
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);

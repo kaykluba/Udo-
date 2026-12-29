@@ -11,7 +11,7 @@ export default defineConfig(() => {
       react(),
       tailwindcss(),
       VitePWA({
-        registerType: 'autoUpdate',
+        registerType: 'prompt',
         includeAssets: ['icon.svg', 'apple-touch-icon.png'],
         manifest: {
           id: '/',
@@ -19,8 +19,8 @@ export default defineConfig(() => {
           short_name: 'Udo',
           description:
             'Udo is a calm, mobile-first sanctuary for 8D soundscapes, guided breathing, yoga, meditation, and mindful habits.',
-          theme_color: '#5E4CE6',
-          background_color: '#F4F3FF',
+          theme_color: '#1B3B2B',
+          background_color: '#F6F4EE',
           display: 'standalone',
           start_url: '/',
           scope: '/',

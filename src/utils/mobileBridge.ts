@@ -5,6 +5,13 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { UserPreferences } from '../types/wellness';
 import { buildReminderNotificationContent, parseReminderTimeHHMM } from './wellnessLogic';
+import {
+  buildSmartReminderCopy,
+  formatMinutesSinceMidnight,
+  isWithinQuietHours,
+  normalizeReminderSettings,
+  parseHHMM,
+} from './reminderEngine';
 
 interface WakeLockSentinelLike {
   released?: boolean;
@@ -235,8 +242,183 @@ class MobileCapabilitiesBridge {
     }
   }
 
+  private urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
+    const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+    const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+    const rawData = window.atob(base64);
+    const buffer = new ArrayBuffer(rawData.length);
+    const output = new Uint8Array(buffer);
+    for (let i = 0; i < rawData.length; i += 1) {
+      output[i] = rawData.charCodeAt(i);
+    }
+    return output;
+  }
+
+  public isWebPushSupported(): boolean {
+    if (typeof window === 'undefined' || this.isNativeApp()) return false;
+    return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  }
+
+  private async getPushSwRegistration(): Promise<ServiceWorkerRegistration | null> {
+    if (!this.isWebPushSupported()) return null;
+    try {
+      const existing = await navigator.serviceWorker.getRegistration('/udo-push/');
+      if (existing) return existing;
+      return await navigator.serviceWorker.register('/push-sw.js', { scope: '/udo-push/' });
+    } catch {
+      return null;
+    }
+  }
+
+  public async getWebPushSubscription(): Promise<PushSubscription | null> {
+    if (!this.isWebPushSupported()) return null;
+    try {
+      const reg = await navigator.serviceWorker.getRegistration('/udo-push/');
+      if (!reg) return null;
+      return await reg.pushManager.getSubscription();
+    } catch {
+      return null;
+    }
+  }
+
+  public async subscribeWebPush(
+    prefs: UserPreferences['notifications'],
+    activity: { currentStreak: number; lastActivityDateIso: string | null }
+  ): Promise<{ ok: boolean; endpoint?: string; message: string }> {
+    if (!this.isWebPushSupported()) {
+      return {
+        ok: false,
+        message: 'Background web push is not supported in this browser — local reminders stay active.',
+      };
+    }
+
+    const perm = await this.requestNotificationPermission();
+    if (perm !== 'granted') {
+      return {
+        ok: false,
+        message:
+          perm === 'denied'
+            ? 'Notifications are blocked in browser settings. Enable them to receive background alerts.'
+            : 'Notification permission was not granted.',
+      };
+    }
+
+    try {
+      const keyRes = await fetch('/api/push/public-key');
+      if (!keyRes.ok) {
+        return { ok: false, message: 'Background push server is currently unavailable.' };
+      }
+      const keyData = (await keyRes.json()) as { publicKey?: string };
+      if (!keyData.publicKey) {
+        return { ok: false, message: 'Push public key missing from server.' };
+      }
+
+      const reg = await this.getPushSwRegistration();
+      if (!reg) {
+        return { ok: false, message: 'Could not register the background push service worker.' };
+      }
+
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: this.urlBase64ToUint8Array(keyData.publicKey),
+        });
+      }
+
+      const norm = normalizeReminderSettings(prefs);
+      const saveRes = await fetch('/api/push/subscribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          subscription: sub.toJSON(),
+          timezoneOffsetMinutes: new Date().getTimezoneOffset(),
+          enabled: true,
+          discreetLockScreen: norm.discreetLockScreen,
+          tone: norm.tone,
+          alarms: norm.customAlarms,
+          streakRescueEnabled: norm.streakRescueEnabled,
+          streakRescueTime: norm.streakRescueTime,
+          quietHoursEnabled: norm.quietHoursEnabled,
+          quietHoursStart: norm.quietHoursStart,
+          quietHoursEnd: norm.quietHoursEnd,
+          currentStreak: activity.currentStreak,
+          lastActivityDateIso: activity.lastActivityDateIso,
+        }),
+      });
+
+      if (!saveRes.ok) {
+        return { ok: false, message: 'Could not save background push subscription.' };
+      }
+
+      return {
+        ok: true,
+        endpoint: sub.endpoint,
+        message: 'Background push enabled — reminders arrive even when the browser is closed.',
+      };
+    } catch {
+      return {
+        ok: false,
+        message: 'Could not enable background push on this browser. Local reminders still work.',
+      };
+    }
+  }
+
+  public async syncWebPushActivity(
+    prefs: UserPreferences['notifications'],
+    activity: { currentStreak: number; lastActivityDateIso: string | null }
+  ): Promise<void> {
+    if (!this.isWebPushSupported()) return;
+    try {
+      const sub = await this.getWebPushSubscription();
+      if (!sub) return;
+      const norm = normalizeReminderSettings(prefs);
+      await fetch('/api/push/activity', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          endpoint: sub.endpoint,
+          enabled: norm.customAlarms.some((a) => a.enabled) || norm.streakRescueEnabled,
+          discreetLockScreen: norm.discreetLockScreen,
+          tone: norm.tone,
+          alarms: norm.customAlarms,
+          streakRescueEnabled: norm.streakRescueEnabled,
+          streakRescueTime: norm.streakRescueTime,
+          quietHoursEnabled: norm.quietHoursEnabled,
+          quietHoursStart: norm.quietHoursStart,
+          quietHoursEnd: norm.quietHoursEnd,
+          currentStreak: activity.currentStreak,
+          lastActivityDateIso: activity.lastActivityDateIso,
+        }),
+      });
+    } catch {
+      // Silent best-effort sync
+    }
+  }
+
+  public async unsubscribeWebPush(): Promise<{ ok: boolean; message: string }> {
+    if (!this.isWebPushSupported()) {
+      return { ok: true, message: 'Background push is off.' };
+    }
+    try {
+      const sub = await this.getWebPushSubscription();
+      if (sub) {
+        await fetch('/api/push/unsubscribe', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ endpoint: sub.endpoint }),
+        }).catch(() => {});
+        await sub.unsubscribe().catch(() => {});
+      }
+      return { ok: true, message: 'Background push disabled. Local and in-app nudges stay ready.' };
+    } catch {
+      return { ok: false, message: 'Could not cleanly disable background push.' };
+    }
+  }
+
   public async syncScheduledReminders(
-    prefs: UserPreferences['notifications']
+    prefs: UserPreferences['notifications'],
+    streakContext?: { currentStreak?: number; practicedToday?: boolean; daysSinceLastActivity?: number | null }
   ): Promise<{
     scheduledCount: number;
     permission: 'granted' | 'denied' | 'default' | 'unsupported';
@@ -247,15 +429,22 @@ class MobileCapabilitiesBridge {
       this.webReminderTimer = null;
     }
 
-    const activeKinds: ('daily' | 'session' | 'habit')[] = [];
-    if (prefs.dailyReminders) activeKinds.push('daily');
-    if (prefs.scheduledSessions) activeKinds.push('session');
-    if (prefs.habitReminders) activeKinds.push('habit');
+    const norm = normalizeReminderSettings(prefs);
+    const activeAlarms = norm.customAlarms.filter((a) => a.enabled);
+    const totalWanted = activeAlarms.length + (norm.streakRescueEnabled ? 1 : 0);
 
     if (this.isNativeApp()) {
       try {
         await LocalNotifications.cancel({
-          notifications: [{ id: 101 }, { id: 102 }, { id: 103 }],
+          notifications: [
+            { id: 101 },
+            { id: 102 },
+            { id: 103 },
+            { id: 104 },
+            { id: 105 },
+            { id: 106 },
+            { id: 199 },
+          ],
         });
       } catch {
         // Ignore if none scheduled yet
@@ -263,30 +452,63 @@ class MobileCapabilitiesBridge {
     }
 
     const permission = await this.getNotificationPermissionStatus();
-    if (activeKinds.length === 0) {
+    if (totalWanted === 0) {
       return { scheduledCount: 0, permission, mode: 'quiet' };
     }
 
-    const { hour, minute } = parseReminderTimeHHMM(prefs.reminderTime);
+    const streakDays = streakContext?.currentStreak || 0;
+    const daysAway = streakContext?.daysSinceLastActivity ?? 0;
 
     if (this.isNativeApp() && permission === 'granted') {
       try {
-        const notifications = activeKinds.map((kind, idx) => {
-          const content = buildReminderNotificationContent(kind, prefs.discreetLockScreen);
+        const notifications = activeAlarms.slice(0, 6).map((alarm, idx) => {
+          const { hour, minute } = parseHHMM(alarm.time, norm.reminderTime);
+          const content = buildSmartReminderCopy({
+            kind: alarm.kind,
+            tone: norm.tone,
+            discreetLockScreen: norm.discreetLockScreen,
+            streakDays,
+            daysSinceLastActivity: daysAway,
+          });
           return {
             id: 101 + idx,
             title: content.title,
             body: content.body,
             schedule: {
-              on: {
-                hour,
-                minute: (minute + idx * 5) % 60,
-              },
+              on: { hour, minute },
               repeats: true,
               allowWhileIdle: true,
             },
           };
         });
+
+        if (norm.streakRescueEnabled && !streakContext?.practicedToday) {
+          const { hour, minute } = parseHHMM(norm.streakRescueTime, '20:00');
+          if (
+            !norm.quietHoursEnabled ||
+            !isWithinQuietHours(hour, minute, norm.quietHoursStart, norm.quietHoursEnd)
+          ) {
+            const rescueCopy = buildSmartReminderCopy({
+              kind: 'streak',
+              tone: norm.tone,
+              discreetLockScreen: norm.discreetLockScreen,
+              streakDays,
+              daysSinceLastActivity: daysAway,
+              tier: 'streak-at-risk',
+            });
+            notifications.push({
+              id: 199,
+              title: rescueCopy.title,
+              body: rescueCopy.body,
+              schedule: {
+                on: { hour, minute },
+                repeats: true,
+                allowWhileIdle: true,
+              },
+            });
+          }
+        }
+
         await LocalNotifications.schedule({ notifications });
         return { scheduledCount: notifications.length, permission, mode: 'native' };
       } catch {
@@ -294,24 +516,60 @@ class MobileCapabilitiesBridge {
       }
     }
 
-    // Browser PWA scheduling: queue next occurrence while page/worker stays open
+    // Active-tab browser fallback timer: pick the soonest enabled alarm (or streak rescue)
     if (typeof window !== 'undefined' && permission === 'granted') {
       const now = new Date();
-      const next = new Date();
-      next.setHours(hour, minute, 0, 0);
-      if (next.getTime() <= now.getTime()) {
-        next.setDate(next.getDate() + 1);
+      const candidates: Array<{ time: Date; kind: 'daily' | 'session' | 'habit' | 'sleep' | 'streak' }> = [];
+
+      const pushCandidate = (hhmm: string, kind: 'daily' | 'session' | 'habit' | 'sleep' | 'streak') => {
+        const { hour, minute } = parseReminderTimeHHMM(hhmm);
+        if (
+          norm.quietHoursEnabled &&
+          isWithinQuietHours(hour, minute, norm.quietHoursStart, norm.quietHoursEnd)
+        ) {
+          return;
+        }
+        const candidate = new Date(now);
+        candidate.setHours(hour, minute, 0, 0);
+        if (candidate.getTime() <= now.getTime()) {
+          if (streakContext?.practicedToday && kind === 'streak') {
+            candidate.setDate(candidate.getDate() + 1);
+          } else {
+            candidate.setDate(candidate.getDate() + 1);
+          }
+        } else if (streakContext?.practicedToday && formatMinutesSinceMidnight(hour, minute) >= 0) {
+          candidate.setDate(candidate.getDate() + 1);
+        }
+        candidates.push({ time: candidate, kind });
+      };
+
+      for (const alarm of activeAlarms) {
+        pushCandidate(alarm.time, alarm.kind);
       }
-      const delayMs = Math.max(1000, Math.min(2147483640, next.getTime() - now.getTime()));
-      const primaryKind = activeKinds[0];
-      const content = buildReminderNotificationContent(primaryKind, prefs.discreetLockScreen);
-      this.webReminderTimer = window.setTimeout(() => {
-        void this.dispatchWebNotification(content.title, content.body);
-      }, delayMs);
+      if (norm.streakRescueEnabled) {
+        pushCandidate(norm.streakRescueTime, 'streak');
+      }
+
+      candidates.sort((a, b) => a.time.getTime() - b.time.getTime());
+      const nextItem = candidates[0];
+      if (nextItem) {
+        const delayMs = Math.max(1000, Math.min(2147483640, nextItem.time.getTime() - now.getTime()));
+        const content = buildSmartReminderCopy({
+          kind: nextItem.kind,
+          tone: norm.tone,
+          discreetLockScreen: norm.discreetLockScreen,
+          streakDays,
+          daysSinceLastActivity: daysAway,
+          tier: nextItem.kind === 'streak' ? 'streak-at-risk' : undefined,
+        });
+        this.webReminderTimer = window.setTimeout(() => {
+          void this.dispatchWebNotification(content.title, content.body);
+        }, delayMs);
+      }
     }
 
     return {
-      scheduledCount: permission === 'granted' ? activeKinds.length : 0,
+      scheduledCount: permission === 'granted' ? totalWanted : 0,
       permission,
       mode: 'web',
     };
@@ -322,6 +580,15 @@ class MobileCapabilitiesBridge {
     if (window.Notification.permission !== 'granted') return false;
     try {
       if ('serviceWorker' in navigator) {
+        const pushReg = await navigator.serviceWorker.getRegistration('/udo-push/');
+        if (pushReg && typeof pushReg.showNotification === 'function') {
+          await pushReg.showNotification(title, {
+            body,
+            icon: '/pwa-192x192.png',
+            badge: '/pwa-192x192.png',
+          });
+          return true;
+        }
         const reg = await navigator.serviceWorker.getRegistration();
         if (reg && typeof reg.showNotification === 'function') {
           await reg.showNotification(title, {
@@ -343,9 +610,23 @@ class MobileCapabilitiesBridge {
   }
 
   public async sendTestNotification(
-    discreetLockScreen: boolean
-  ): Promise<{ delivered: boolean; mode: 'native' | 'web' | 'preview'; message: string }> {
-    const content = buildReminderNotificationContent('daily', discreetLockScreen);
+    discreetLockScreen: boolean,
+    opts?: {
+      tone?: 'gentle' | 'warm' | 'playful';
+      streakDays?: number;
+      tier?: 'preferred' | 'streak-at-risk';
+    }
+  ): Promise<{ delivered: boolean; mode: 'native' | 'web' | 'push' | 'preview'; message: string }> {
+    const content = opts?.tone
+      ? buildSmartReminderCopy({
+          kind: opts.tier === 'streak-at-risk' ? 'streak' : 'daily',
+          tone: opts.tone,
+          discreetLockScreen,
+          streakDays: opts.streakDays ?? 3,
+          tier: opts.tier ?? 'streak-at-risk',
+        })
+      : buildReminderNotificationContent('daily', discreetLockScreen);
+
     let permission = await this.getNotificationPermissionStatus();
     if (permission === 'default') {
       permission = await this.requestNotificationPermission();
@@ -373,6 +654,34 @@ class MobileCapabilitiesBridge {
       }
     }
 
+    // Try real Web Push round-trip first if subscribed
+    if (this.isWebPushSupported()) {
+      const sub = await this.getWebPushSubscription();
+      if (sub) {
+        try {
+          const pushRes = await fetch('/api/push/test', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              endpoint: sub.endpoint,
+              tone: opts?.tone || 'warm',
+              discreetLockScreen,
+              streakDays: opts?.streakDays ?? 3,
+            }),
+          });
+          if (pushRes.ok) {
+            return {
+              delivered: true,
+              mode: 'push',
+              message: `Background push delivered: "${content.title} — ${content.body}"`,
+            };
+          }
+        } catch {
+          // Fall through to local notification
+        }
+      }
+    }
+
     if (permission === 'granted') {
       const ok = await this.dispatchWebNotification(content.title, content.body);
       if (ok) {
@@ -390,7 +699,7 @@ class MobileCapabilitiesBridge {
       message:
         permission === 'denied'
           ? `Browser notifications are blocked. Preview: "${content.title} — ${content.body}"`
-          : `Preview (notifications ready in installed mobile app): "${content.title} — ${content.body}"`,
+          : `Preview: "${content.title} — ${content.body}"`,
     };
   }
 }

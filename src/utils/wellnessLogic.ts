@@ -1687,18 +1687,25 @@ export interface SpatialModeMeta {
 
 export const SPATIAL_AUDIO_MODES: SpatialModeMeta[] = [
   {
+    id: 'awareness-orbit',
+    label: 'Awareness Orb',
+    shortLabel: 'Awareness',
+    description:
+      'Living binaural bubble sweeps close across your brow, past each ear, over your crown, and deep behind your neck to anchor present-moment awareness.',
+  },
+  {
     id: 'stage-3d',
     label: 'Natural 3D Stage',
     shortLabel: '3D Stage',
     description:
-      'Places owls overhead, frogs and crickets along the meadow rim, and singing bowls gliding in slow calming arcs.',
+      'Places owls overhead, frogs and crickets along the meadow rim, and singing bowls gliding in slow calming arcs with real depth.',
   },
   {
     id: 'swirl-360',
     label: 'Gentle 360° Swirl',
     shortLabel: '360° Swirl',
     description:
-      'Rotates active stems smoothly in a full 360-degree halo around your earphones for classic 8D immersion.',
+      'Rotates active stems smoothly in a full binaural 360-degree halo with front-to-back ear warmth for deep 8D immersion.',
   },
   {
     id: 'warm-drift',
@@ -1740,6 +1747,12 @@ const STAGE_ANCHORS: Record<string, StageAnchor> = {
   fireplace: { baseDeg: -26, elevation: -0.3, radius: 1.25, swayDeg: 14, periodSec: 25 },
   bowls: { baseDeg: 0, elevation: 0.16, radius: 1.45, swayDeg: 180, periodSec: 22 },
   instrumental: { baseDeg: 24, elevation: 0.12, radius: 1.55, swayDeg: 180, periodSec: 28 },
+  kalimba: { baseDeg: -42, elevation: 0.18, radius: 1.38, swayDeg: 58, periodSec: 21 },
+  kora: { baseDeg: 46, elevation: 0.24, radius: 1.48, swayDeg: 64, periodSec: 25 },
+  balafon: { baseDeg: -16, elevation: -0.06, radius: 1.42, swayDeg: 40, periodSec: 23 },
+  flute: { baseDeg: -56, elevation: 0.34, radius: 1.44, swayDeg: 46, periodSec: 24 },
+  oud: { baseDeg: 62, elevation: 0.14, radius: 1.46, swayDeg: 48, periodSec: 26 },
+  udu: { baseDeg: 14, elevation: -0.32, radius: 1.28, swayDeg: 22, periodSec: 28 },
   night: { baseDeg: 180, elevation: 0.25, radius: 1.85, swayDeg: 50, periodSec: 30 },
   __pureTone__: { baseDeg: 0, elevation: 0.28, radius: 1.35, swayDeg: 120, periodSec: 24 },
   __breathCue__: { baseDeg: 0, elevation: 0.22, radius: 1.2, swayDeg: 55, periodSec: 16 },
@@ -1781,38 +1794,50 @@ export function computeSpatialPosition(
   let elevation = 0;
   let radius = 1.5;
 
-  if (mode === 'swirl-360') {
+  if (mode === 'awareness-orbit') {
+    // Signature spiritual awareness bubble: intentional figure-8 / crown-to-horizon sweep
+    // that breathes close past your ear/brow (~0.72) and dissolves far behind your neck (~2.25)
     const slotOffset = (safeIdx / safeCount) * 360;
-    const period = 18 + (safeIdx % 3) * 3.5;
+    const period = 12.5 + (safeIdx % 3) * 2.2;
+    const phase = (t / period) * Math.PI * 2 + (safeIdx * 2 * Math.PI) / safeCount;
+    const rawDeg = slotOffset + (t / period) * 360 + Math.sin(phase * 0.5) * 18;
+    azimuthDeg = normalizeDegSigned(rawDeg);
+    elevation = 0.22 + Math.sin(phase * 2) * 0.48;
+    radius = 1.48 - Math.cos(phase) * 0.72; // 0.76 intimate front ↔ 2.20 deep back horizon
+  } else if (mode === 'swirl-360') {
+    const slotOffset = (safeIdx / safeCount) * 360;
+    const period = 13.5 + (safeIdx % 3) * 2.6;
     const rawDeg = slotOffset + (t / period) * 360;
     azimuthDeg = normalizeDegSigned(rawDeg);
-    elevation = Math.sin((t * 0.35) + safeIdx * 1.1) * 0.36;
-    radius = 1.35 + ((safeIdx % 3) * 0.2);
+    elevation = Math.sin(t * 0.45 + safeIdx * 1.1) * 0.42;
+    radius = 1.42 + ((safeIdx % 3) * 0.16) + Math.sin(t * 0.32 + safeIdx) * 0.28;
   } else if (mode === 'warm-drift') {
     const spread = safeCount > 1 ? ((safeIdx / (safeCount - 1)) - 0.5) * 64 : 0;
-    const sway = Math.sin((t / 15) * Math.PI * 2 + safeIdx * 1.3) * 38;
+    const sway = Math.sin((t / 14) * Math.PI * 2 + safeIdx * 1.3) * 38;
     azimuthDeg = normalizeDegSigned(spread + sway);
-    elevation = 0.08 + Math.cos(t * 0.25 + safeIdx) * 0.14;
+    elevation = 0.08 + Math.cos(t * 0.28 + safeIdx) * 0.14;
     radius = 1.35 + (safeIdx % 2) * 0.22;
   } else {
-    // 'stage-3d' — curated spatial soundstage with continuous calming motion
+    // 'stage-3d' — curated spatial soundstage with wider living motion
     const anchor = STAGE_ANCHORS[sourceId] || {
       baseDeg: ((safeIdx / safeCount) * 300) - 150,
       elevation: 0.15,
       radius: 1.6,
-      swayDeg: 42,
-      periodSec: 22,
+      swayDeg: 58,
+      periodSec: 18,
     };
     if (anchor.swayDeg >= 175) {
-      // Orbiting harmonic instruments (bowls, harmonium) glide slowly around head
-      const raw = anchor.baseDeg + (t / anchor.periodSec) * 360 + safeIdx * 40;
+      // Orbiting harmonic instruments (bowls, harmonium) glide noticeably around head
+      const raw = anchor.baseDeg + (t / (anchor.periodSec * 0.78)) * 360 + safeIdx * 40;
       azimuthDeg = normalizeDegSigned(raw);
     } else {
-      const sway = Math.sin((t / anchor.periodSec) * Math.PI * 2 + safeIdx * 0.9) * anchor.swayDeg;
+      const liveSway = Math.max(42, Math.min(92, anchor.swayDeg * 1.45));
+      const sway =
+        Math.sin((t / (anchor.periodSec * 0.8)) * Math.PI * 2 + safeIdx * 0.9) * liveSway;
       azimuthDeg = normalizeDegSigned(anchor.baseDeg + sway);
     }
-    elevation = anchor.elevation + Math.sin(t * 0.28 + safeIdx) * 0.12;
-    radius = anchor.radius;
+    elevation = anchor.elevation + Math.sin(t * 0.34 + safeIdx) * 0.14;
+    radius = Math.max(0.95, anchor.radius + Math.sin(t * 0.24 + safeIdx * 1.2) * 0.25);
   }
 
   const rad = (azimuthDeg * Math.PI) / 180;

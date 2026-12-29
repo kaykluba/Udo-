@@ -3,7 +3,7 @@ import { SOUND_TRACKS } from '../../data/seedCatalog';
 import { SoundLayerConfig, SpatialAudioMode } from '../../types/wellness';
 import { audioEngine } from '../../utils/audioEngine';
 import { computeSpatialPosition, SPATIAL_AUDIO_MODES } from '../../utils/wellnessLogic';
-import { SOUND_STEM_ICON_MAP, ZenHeadphonesIcon } from '../ui/ZenIcons';
+import { getSoundStemIcon, ZenHeadphonesIcon } from '../ui/ZenIcons';
 
 interface SpatialRadarProps {
   layers: SoundLayerConfig[];
@@ -33,6 +33,9 @@ export const SpatialRadar: React.FC<SpatialRadarProps> = ({
 }) => {
   const nodeRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const azReadoutRefs = useRef<Map<string, HTMLSpanElement>>(new Map());
+  const [pulseEnabled, setPulseEnabled] = React.useState(() =>
+    audioEngine.getAwarenessPulseEnabled()
+  );
 
   const activeItems = React.useMemo(() => {
     const base = layers.map((l) => ({
@@ -60,20 +63,39 @@ export const SpatialRadar: React.FC<SpatialRadarProps> = ({
         const pos = computeSpatialPosition(item.id, idx, total, elapsedSec, mode, enabled);
         const el = nodeRefs.current.get(item.id);
         if (el) {
-          // Radar half-radius ~ 94px inside 220px stage
+          // Radar half-radius ~ 86px inside 212px stage + real 3D proximity & front/back depth cue
           const pxX = pos.radarX * 86;
           const pxY = pos.radarY * 86;
-          el.style.transform = `translate3d(${pxX.toFixed(1)}px, ${pxY.toFixed(1)}px, 0)`;
+          const closeFactor = Math.max(0, Math.min(1, (2.25 - pos.distance) / 1.55));
+          const frontFactor = Math.max(0, Math.min(1, (-pos.z + 1.5) / 3.0));
+          const scale = !enabled
+            ? 1
+            : 0.78 + closeFactor * 0.34 + frontFactor * 0.12;
+          const opacity = !enabled ? 0.92 : 0.56 + closeFactor * 0.34 + frontFactor * 0.1;
+          el.style.transform = `translate3d(${pxX.toFixed(1)}px, ${pxY.toFixed(1)}px, 0) scale(${scale.toFixed(3)})`;
+          el.style.opacity = opacity.toFixed(3);
+          el.style.boxShadow =
+            enabled && closeFactor > 0.55
+              ? `0 0 ${Math.round(10 + closeFactor * 14)}px rgba(255,255,255,${(0.28 + closeFactor * 0.32).toFixed(2)})`
+              : '0 2px 6px rgba(0,0,0,0.22)';
         }
         const azEl = azReadoutRefs.current.get(item.id);
         if (azEl) {
+          const depthTag =
+            !enabled
+              ? ''
+              : pos.distance < 1.05
+              ? ' · Near'
+              : pos.distance > 1.9
+              ? ' · Far'
+              : '';
           const degText = !enabled
             ? 'Center'
             : pos.azimuthDeg === 0
-            ? '0°'
+            ? `Front${depthTag}`
             : pos.azimuthDeg > 0
-            ? `+${pos.azimuthDeg}° R`
-            : `${pos.azimuthDeg}° L`;
+            ? `+${pos.azimuthDeg}° R${depthTag}`
+            : `${pos.azimuthDeg}° L${depthTag}`;
           if (azEl.textContent !== degText) {
             azEl.textContent = degText;
           }
@@ -89,11 +111,29 @@ export const SpatialRadar: React.FC<SpatialRadarProps> = ({
 
     let rafId = 0;
     const tick = () => {
+      if (document.visibilityState === 'hidden') {
+        rafId = 0;
+        return;
+      }
       updateDom();
       rafId = window.requestAnimationFrame(tick);
     };
-    rafId = window.requestAnimationFrame(tick);
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        if (rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else if (!rafId) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    if (document.visibilityState !== 'hidden') {
+      rafId = window.requestAnimationFrame(tick);
+    }
     return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
       if (rafId) window.cancelAnimationFrame(rafId);
     };
   }, [activeItems, isPlaying, enabled, mode, reducedMotion]);
@@ -142,7 +182,7 @@ export const SpatialRadar: React.FC<SpatialRadarProps> = ({
       <div
         role="group"
         aria-label="8D spatial audio mode"
-        className="grid grid-cols-3 gap-2"
+        className="grid grid-cols-2 sm:grid-cols-4 gap-2"
       >
         {SPATIAL_AUDIO_MODES.map((m) => {
           const selected = enabled && mode === m.id;
@@ -167,6 +207,41 @@ export const SpatialRadar: React.FC<SpatialRadarProps> = ({
           );
         })}
       </div>
+
+      {/* Live Awareness Bubble Controls */}
+      {enabled && (
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+          <button
+            type="button"
+            data-testid="spatial-awareness-orb-trigger"
+            onClick={() => {
+              audioEngine.unlockAudio();
+              audioEngine.triggerAwarenessOrbPulse(true);
+            }}
+            className="min-h-[40px] px-3.5 py-2 rounded-xl bg-white/18 hover:bg-white/28 border border-white/30 text-xs font-semibold text-white transition-colors cursor-pointer"
+          >
+            Feel Awareness Orb Sweep
+          </button>
+
+          <button
+            type="button"
+            aria-pressed={pulseEnabled}
+            data-testid="spatial-awareness-pulse-toggle"
+            onClick={() => {
+              const next = !pulseEnabled;
+              setPulseEnabled(next);
+              audioEngine.setAwarenessPulseEnabled(next);
+            }}
+            className={`min-h-[40px] px-3 py-2 rounded-xl text-xs font-medium transition-colors cursor-pointer border ${
+              pulseEnabled
+                ? 'bg-white/20 text-white border-white/35'
+                : 'bg-black/20 text-white/75 border-white/15 hover:bg-white/10'
+            }`}
+          >
+            {pulseEnabled ? 'Auto Orb Pulse: On' : 'Auto Orb Pulse: Off'}
+          </button>
+        </div>
+      )}
 
       {/* Circular Top-Down Listener Radar */}
       <div className="flex flex-col sm:flex-row items-center gap-5 pt-1">
@@ -210,7 +285,7 @@ export const SpatialRadar: React.FC<SpatialRadarProps> = ({
 
           {/* Orbiting Active Sound Stem Nodes */}
           {activeItems.map((item) => {
-            const Icon = SOUND_STEM_ICON_MAP[item.iconKey];
+            const Icon = getSoundStemIcon(item.iconKey);
             return (
               <div
                 key={item.id}
@@ -235,7 +310,7 @@ export const SpatialRadar: React.FC<SpatialRadarProps> = ({
           </div>
           <div className="grid grid-cols-1 gap-1.5 max-h-[168px] overflow-y-auto pr-1">
             {activeItems.map((item) => {
-              const Icon = SOUND_STEM_ICON_MAP[item.iconKey];
+              const Icon = getSoundStemIcon(item.iconKey);
               return (
                 <div
                   key={item.id}

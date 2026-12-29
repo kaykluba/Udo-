@@ -8,8 +8,25 @@ import {
 } from '../../data/seedCatalog';
 import { useWellness } from '../../context/WellnessContext';
 import { useMobileThumbBar } from '../../context/MobileThumbBarContext';
-import { SoundLayerConfig, SoundLayerGroup, SoundSourceId } from '../../types/wellness';
+import {
+  MelodyMood,
+  MelodyPhasingMode,
+  SoundLayerConfig,
+  SoundLayerGroup,
+  SoundSourceId,
+  TimeSignature,
+} from '../../types/wellness';
 import { audioEngine } from '../../utils/audioEngine';
+import { computeMasterWarmthHz } from '../../utils/audioSafety';
+import {
+  clampBpm,
+  DEFAULT_BPM,
+  DEFAULT_SONG_THEME_ID,
+  DEFAULT_TIME_SIGNATURE,
+  MAX_BPM,
+  MIN_BPM,
+  SONG_THEMES,
+} from '../../utils/songEngine';
 import {
   AuroraThemeId,
   cycleWorldIndex,
@@ -17,6 +34,7 @@ import {
   normalizeSavedMix,
 } from '../../utils/wellnessLogic';
 import { SpatialRadar } from '../audio/SpatialRadar';
+import { HeadphoneTipBanner } from '../audio/HeadphoneTipBanner';
 import { ImmersiveSessionShell } from '../visuals/ImmersiveSessionShell';
 import { FullBleedStageBackdrop, GradientHeroBanner } from '../ui/EditorialPrimitives';
 import { FluidCard, SoundIconTile } from '../ui/FluidCard';
@@ -33,7 +51,7 @@ import {
 } from '../ui/Primitives';
 import {
   EqualizerBars,
-  SOUND_STEM_ICON_MAP,
+  getSoundStemIcon,
   ZenBookmarkIcon,
   ZenBowlIcon,
   ZenChevronLeftIcon,
@@ -68,6 +86,21 @@ interface SoothingWorldPreset {
 
 const SOOTHING_WORLDS: SoothingWorldPreset[] = [
   {
+    id: 'world-sahel',
+    auroraId: 'classic',
+    label: 'Sahel Twilight',
+    subtitle: 'West African kora · Mbira · Crickets',
+    variant: 'warm',
+    iconId: 'kora',
+    layers: [
+      { id: 'kora', volume: 0.66 },
+      { id: 'kalimba', volume: 0.44 },
+      { id: 'instrumental', volume: 0.36 },
+      { id: 'crickets', volume: 0.3 },
+    ],
+    pureToneId: 'none',
+  },
+  {
     id: 'world-waves',
     auroraId: 'waves',
     label: 'Waves',
@@ -99,15 +132,15 @@ const SOOTHING_WORLDS: SoothingWorldPreset[] = [
     id: 'world-classic',
     auroraId: 'classic',
     label: 'Classic',
-    subtitle: 'Warm harmonium · 528 Hz & hearth',
+    subtitle: 'Felt piano · Harmonium & soft hearth',
     variant: 'warm',
     iconId: 'instrumental',
     layers: [
-      { id: 'instrumental', volume: 0.58 },
-      { id: 'fireplace', volume: 0.38 },
-      { id: 'rain', volume: 0.28 },
+      { id: 'instrumental', volume: 0.6 },
+      { id: 'fireplace', volume: 0.34 },
+      { id: 'rain', volume: 0.32 },
     ],
-    pureToneId: 'tone-528',
+    pureToneId: 'none',
   },
   {
     id: 'world-night',
@@ -126,7 +159,31 @@ const SOOTHING_WORLDS: SoothingWorldPreset[] = [
   },
 ];
 
-const LAYER_GROUPS: SoundLayerGroup[] = ['Weather & Water', 'Night Wildlife', 'Acoustic & Rest'];
+const LAYER_GROUPS: SoundLayerGroup[] = [
+  'Melody & Heritage',
+  'Weather & Water',
+  'Night Wildlife',
+  'Acoustic & Rest',
+];
+
+const MELODY_MOOD_OPTIONS: { id: MelodyMood; label: string; desc: string }[] = [
+  { id: 'balanced', label: 'Blend', desc: 'Ambient chords + African phrases' },
+  { id: 'ambient', label: 'Ambient', desc: 'Felt piano & serene pentatonic' },
+  { id: 'african', label: 'African', desc: 'Flute, kora, oud, mbira & udu' },
+];
+
+const MELODY_PHASING_OPTIONS: { id: MelodyPhasingMode; label: string; desc: string }[] = [
+  {
+    id: 'story-circle',
+    label: 'Story Circle',
+    desc: 'Call & answer with quiet breathing pauses',
+  },
+  {
+    id: 'weave',
+    label: 'Weave',
+    desc: 'Continuous gentle interlocking flow',
+  },
+];
 
 const STARTER_RECIPES: {
   id: string;
@@ -137,6 +194,35 @@ const STARTER_RECIPES: {
   binauralId: string | 'none';
   timerMinutes: number;
 }[] = [
+  {
+    id: 'story-circle-flute-kora',
+    label: 'Flute, Kora & Udu',
+    name: 'Story Circle: Flute, Kora & Udu',
+    layers: [
+      { id: 'flute', volume: 0.64 },
+      { id: 'kora', volume: 0.6 },
+      { id: 'udu', volume: 0.38 },
+      { id: 'crickets', volume: 0.26 },
+    ],
+    pureToneId: 'none',
+    binauralId: 'none',
+    timerMinutes: 20,
+  },
+  {
+    id: 'sahel-kora-rain',
+    label: 'Kora, Mbira & Rain',
+    name: 'Sahel Twilight Kora & Rain',
+    layers: [
+      { id: 'kora', volume: 0.66 },
+      { id: 'kalimba', volume: 0.44 },
+      { id: 'balafon', volume: 0.32 },
+      { id: 'rain', volume: 0.44 },
+      { id: 'crickets', volume: 0.26 },
+    ],
+    pureToneId: 'none',
+    binauralId: 'none',
+    timerMinutes: 20,
+  },
   {
     id: 'monsoon-choir',
     label: '6-Layer Monsoon & Marsh',
@@ -228,6 +314,8 @@ export const SoundStudio: React.FC = () => {
     deleteSavedMix,
     selectedAlbumId,
     setSelectedAlbumId,
+    selectedWorldId,
+    setSelectedWorldId,
     albumReturnView,
     setAlbumReturnView,
     mixerDraft,
@@ -245,10 +333,26 @@ export const SoundStudio: React.FC = () => {
     setSleepTimerMinutes,
     setSpatial8DEnabled,
     setSpatial8DMode,
+    setToneWarmth,
+    setMelodyPresence,
+    setMelodyMood,
+    setMelodyPhasing,
+    setSongTheme,
+    setTimeSignature,
+    setBpm,
     toggleFavorite,
     toggleOfflineSaved,
     showToast,
   } = useWellness();
+
+  const toneWarmth = preferences.audio.toneWarmth ?? 0.55;
+  const melodyPresence = preferences.audio.melodyPresence ?? 0.68;
+  const melodyMood = preferences.audio.melodyMood || 'balanced';
+  const melodyPhasing = preferences.audio.melodyPhasing || 'story-circle';
+  const songThemeId = preferences.audio.songThemeId || DEFAULT_SONG_THEME_ID;
+  const timeSignature: TimeSignature = preferences.audio.timeSignature || DEFAULT_TIME_SIGNATURE;
+  const bpm = clampBpm(preferences.audio.bpm ?? DEFAULT_BPM);
+  const warmthHzLabel = `${(computeMasterWarmthHz(toneWarmth) / 1000).toFixed(1)} kHz`;
 
   // Multi-layer mixer draft state backed by WellnessContext (persists across view navigation)
   const {
@@ -275,7 +379,6 @@ export const SoundStudio: React.FC = () => {
     setMixerDraft((prev) => ({ ...prev, timerMinutes: mins }));
 
   const [liveSync, setLiveSync] = useState(true);
-  const [selectedWorldId, setSelectedWorldId] = useState<string>('world-waves');
   const [audioDrawerOpen, setAudioDrawerOpen] = useState(false);
 
   const toggleDraftLayer = (id: SoundSourceId) => {
@@ -485,7 +588,7 @@ export const SoundStudio: React.FC = () => {
       <div className="space-y-7">
         <SectionHeading
           title="Sound Studio"
-          subtitle="13 live procedural stems, 6+ layer soundboard, multi-track albums, pure 528/696 Hz tones, and stereo 3/6/40 Hz pulses."
+          subtitle="19 hybrid stems including Call & Response Fulani flute, kora, oud, mbira, balafon, udu, nature beds, and pure tones."
           onBack={() => navigate('practice-hub', { tab: 'practice' })}
           action={
             <div className="hidden lg:flex flex-wrap items-center gap-2">
@@ -508,22 +611,21 @@ export const SoundStudio: React.FC = () => {
         />
 
         <GradientHeroBanner
-          image={SANCTUARY_IMAGES.sound}
-          imageAlt="Handcrafted brass Tibetan singing bowls on linen cloth"
+          image={SANCTUARY_IMAGES.albumSahel}
+          imageAlt="Handcrafted West African kora calabash harp-lute and thumb piano at dusk"
           variant="surface"
         >
           <div className="space-y-4">
             <div>
               <div className="text-xs font-semibold text-[var(--pc-accent)]">
-                Multi-Layer Sanctuary · 13 Audio Stems
+                Call &amp; Response African Soundscapes · 19 Stems
               </div>
               <h3 className="font-display text-2xl sm:text-[32px] font-semibold text-[var(--pc-charcoal)] mt-1 leading-tight">
-                Rain, thunder, frogs, crickets &amp; harmonic tones
+                Step inside living melodies, flute, kora &amp; rain
               </h3>
               <p className="text-sm text-[var(--pc-muted)] mt-2 leading-relaxed">
-                Stack 6+ independent wildlife and weather layers simultaneously, explore curated
-                multi-track beat tapes and sleep albums, or blend 528 Hz, 696 Hz, 40 Hz, 6 Hz,
-                and 3 Hz frequencies live.
+                Hear Fulani reed flute call across the room while kora, North African oud, mbira,
+                and warm udu answer with breathing pauses — layered with stereo rain and 432/528 Hz.
               </p>
             </div>
             <div className="flex flex-wrap gap-2.5">
@@ -532,7 +634,7 @@ export const SoundStudio: React.FC = () => {
                 Albums &amp; Beat Tapes
               </PrimaryButton>
               <SecondaryButton onClick={() => navigate('sound-library', { tab: 'practice' })}>
-                13-Stem Library
+                19-Stem Library
               </SecondaryButton>
               <SecondaryButton onClick={() => navigate('sound-binaural', { tab: 'practice' })}>
                 528 / 696 / 40 / 6 / 3 Hz
@@ -544,6 +646,11 @@ export const SoundStudio: React.FC = () => {
           </div>
         </GradientHeroBanner>
 
+        <HeadphoneTipBanner
+          title="Best experienced with headphones"
+          message="For clean multi-layer clarity, true 8D spatial soundstage, and accurate 3 / 6 / 10 / 40 Hz binaural separation, listen with stereo headphones."
+        />
+
         {/* Soothing Fluid Sound Worlds Carousel / Grid */}
         <section className="space-y-3">
           <div className="flex items-center justify-between gap-2">
@@ -552,9 +659,9 @@ export const SoundStudio: React.FC = () => {
             </h3>
             <span className="text-xs text-[var(--pc-muted)]">Tap any atmosphere to enter full player</span>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
             {SOOTHING_WORLDS.map((world) => {
-              const WorldIcon = SOUND_STEM_ICON_MAP[world.iconId];
+              const WorldIcon = getSoundStemIcon(world.iconId);
               const isWorldActive =
                 audioState.isPlaying &&
                 !audioState.isPaused &&
@@ -965,6 +1072,11 @@ export const SoundStudio: React.FC = () => {
           </CalmButton>
         </div>
 
+        <HeadphoneTipBanner
+          title="Best experienced with headphones"
+          message="Wear stereo headphones for the cleanest warmth, seamless transitions, 8D depth, and binaural clarity across every chapter of this album."
+        />
+
         {/* Clean Stacked Track Cards with Circular Play Triggers */}
         <div className="space-y-3">
           <h2 className="font-display text-xl font-medium text-[var(--pc-charcoal)]">
@@ -1048,13 +1160,13 @@ export const SoundStudio: React.FC = () => {
     );
   }
 
-  // Screen 29 — Grouped 13-Stem Sound Library
+  // Screen 29 — Grouped 19-Stem Sound Library
   if (view === 'sound-library') {
     return (
       <div className="space-y-8">
         <SectionHeading
-          title="13-Stem Sound Library"
-          subtitle="Weather, night wildlife, frogs, crickets, owls, and warm acoustic rooms — play solo or stack in the mixer."
+          title="19-Stem Sound Library"
+          subtitle="Fulani flute, kora, oud, mbira, balafon, udu clay pot, felt piano, weather, night wildlife, and acoustic rooms."
           onBack={() => navigate('sound-home', { tab: 'practice' })}
           action={
             <div className="hidden lg:block">
@@ -1074,7 +1186,7 @@ export const SoundStudio: React.FC = () => {
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {items.map((track) => {
                   const inDraft = draftLayers.some((l) => l.id === track.id);
-                  const StemIcon = SOUND_STEM_ICON_MAP[track.id];
+                  const StemIcon = getSoundStemIcon(track.id);
                   return (
                     <SurfaceCard key={track.id} className="flex flex-col justify-between gap-4">
                       <div className="flex items-start gap-3.5">
@@ -1151,6 +1263,11 @@ export const SoundStudio: React.FC = () => {
               </SecondaryButton>
             </div>
           }
+        />
+
+        <HeadphoneTipBanner
+          title="Headphones recommended for best clarity"
+          message="Pure harmonic tones sound warm on speakers, and stereo headphones unlock the fullest 3 / 6 / 10 / 40 Hz binaural beat separation at comfortable volume."
         />
 
         {/* Pure Harmonic Tones Section */}
@@ -1396,7 +1513,230 @@ export const SoundStudio: React.FC = () => {
           </div>
         </SurfaceCard>
 
-        {/* 13 Animated Icon Stems Organized into 3 Clear Groups */}
+        {/* Tone Warmth (Soft <-> Airy), Melody Presence & African/Ambient Mood */}
+        <SurfaceCard className="space-y-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <div>
+              <h3 className="font-display text-lg font-medium text-[var(--pc-charcoal)]">
+                Tone &amp; Melody Sculpting
+              </h3>
+              <p className="text-xs text-[var(--pc-muted)] mt-0.5">
+                Shape air clarity, melody balance, and phrasing style live in real time.
+              </p>
+            </div>
+            <span className="text-xs font-mono-tabular text-[var(--pc-muted)]">
+              Ceiling {warmthHzLabel}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div className="space-y-1.5">
+              <SliderControl
+                label="Tone Warmth (Soft ↔ Airy)"
+                value={toneWarmth}
+                min={0}
+                max={1}
+                step={0.02}
+                onChange={(val) => {
+                  audioEngine.unlockAudio();
+                  setToneWarmth(val);
+                }}
+              />
+              <div className="flex justify-between text-[11px] text-[var(--pc-muted)]">
+                <span>Cozy Sleep (3.8 kHz)</span>
+                <span>Open Air (10.5 kHz)</span>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <SliderControl
+                label="Melody Presence"
+                value={melodyPresence}
+                min={0}
+                max={1}
+                step={0.02}
+                onChange={(val) => {
+                  audioEngine.unlockAudio();
+                  setMelodyPresence(val);
+                }}
+              />
+              <div className="flex justify-between text-[11px] text-[var(--pc-muted)]">
+                <span>Pure Nature</span>
+                <span>Inside the Melody</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-2 pt-1">
+            <div className="text-xs font-medium text-[var(--pc-charcoal)]">Melody Voice Style</div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              {MELODY_MOOD_OPTIONS.map((opt) => {
+                const active = melodyMood === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      audioEngine.unlockAudio();
+                      setMelodyMood(opt.id);
+                    }}
+                    className={`min-h-[48px] px-3.5 py-2.5 rounded-xl border text-left transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[#1B3B2B] text-[#F6F4EE] border-[#1B3B2B] dark:bg-[#D4AF37] dark:text-[#0B1F17] dark:border-[#D4AF37]'
+                        : 'border-[var(--pc-border)] text-[var(--pc-charcoal)] hover:bg-[#E7ECE6]/60 dark:hover:bg-[#1A3C2D]'
+                    }`}
+                  >
+                    <div className="text-xs font-semibold">{opt.label}</div>
+                    <div
+                      className={`text-[11px] mt-0.5 ${
+                        active ? 'opacity-90' : 'text-[var(--pc-muted)]'
+                      }`}
+                    >
+                      {opt.desc}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="space-y-2 pt-1">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs font-medium text-[var(--pc-charcoal)]">
+                Call &amp; Response Phasing
+              </div>
+              <span className="text-[11px] text-[var(--pc-muted)]">
+                {melodyMood === 'ambient'
+                  ? 'Active in Blend & African styles'
+                  : melodyPhasing === 'story-circle'
+                  ? 'Left call · quiet breath · right answer'
+                  : 'Continuous interlocking circle'}
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {MELODY_PHASING_OPTIONS.map((opt) => {
+                const active = melodyPhasing === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      audioEngine.unlockAudio();
+                      setMelodyPhasing(opt.id);
+                    }}
+                    className={`min-h-[48px] px-3.5 py-2.5 rounded-xl border text-left transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[#1B3B2B] text-[#F6F4EE] border-[#1B3B2B] dark:bg-[#D4AF37] dark:text-[#0B1F17] dark:border-[#D4AF37]'
+                        : 'border-[var(--pc-border)] text-[var(--pc-charcoal)] hover:bg-[#E7ECE6]/60 dark:hover:bg-[#1A3C2D]'
+                    }`}
+                  >
+                    <div className="text-xs font-semibold">{opt.label}</div>
+                    <div
+                      className={`text-[11px] mt-0.5 ${
+                        active ? 'opacity-90' : 'text-[var(--pc-muted)]'
+                      }`}
+                    >
+                      {opt.desc}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="space-y-3 pt-2 border-t border-[var(--pc-border)]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs font-medium text-[var(--pc-charcoal)]">
+                Musical Composition &amp; Shared Groove
+              </div>
+              <span className="text-xs font-mono-tabular text-[var(--pc-muted)]">
+                {timeSignature} · {bpm} BPM
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              {SONG_THEMES.map((theme) => {
+                const active = songThemeId === theme.id;
+                return (
+                  <button
+                    key={theme.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      audioEngine.unlockAudio();
+                      setSongTheme(theme.id);
+                    }}
+                    className={`min-h-[52px] px-3.5 py-2.5 rounded-xl border text-left transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[#1B3B2B] text-[#F6F4EE] border-[#1B3B2B] dark:bg-[#D4AF37] dark:text-[#0B1F17] dark:border-[#D4AF37]'
+                        : 'border-[var(--pc-border)] text-[var(--pc-charcoal)] hover:bg-[#E7ECE6]/60 dark:hover:bg-[#1A3C2D]'
+                    }`}
+                  >
+                    <div className="text-xs font-semibold">{theme.title}</div>
+                    <div
+                      className={`text-[11px] mt-0.5 ${
+                        active ? 'opacity-90' : 'text-[var(--pc-muted)]'
+                      }`}
+                    >
+                      {theme.subtitle}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1 items-end">
+              <div className="space-y-2">
+                <div className="text-xs font-medium text-[var(--pc-charcoal)]">Time Signature</div>
+                <div className="grid grid-cols-3 gap-2">
+                  {(['2/4', '3/4', '4/4'] as TimeSignature[]).map((meter) => {
+                    const active = timeSignature === meter;
+                    return (
+                      <button
+                        key={meter}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => {
+                          audioEngine.unlockAudio();
+                          setTimeSignature(meter);
+                        }}
+                        className={`min-h-[44px] px-3 rounded-xl border text-xs font-semibold font-mono-tabular transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[#1B3B2B] text-[#F6F4EE] border-[#1B3B2B] dark:bg-[#D4AF37] dark:text-[#0B1F17] dark:border-[#D4AF37]'
+                            : 'border-[var(--pc-border)] text-[var(--pc-charcoal)] hover:bg-[#E7ECE6]/60 dark:hover:bg-[#1A3C2D]'
+                        }`}
+                      >
+                        {meter}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <SliderControl
+                  label="Tempo"
+                  valueLabel={`${bpm} BPM`}
+                  value={bpm}
+                  min={MIN_BPM}
+                  max={MAX_BPM}
+                  step={1}
+                  onChange={(val) => {
+                    audioEngine.unlockAudio();
+                    setBpm(val);
+                  }}
+                />
+                <div className="flex justify-between text-[11px] text-[var(--pc-muted)]">
+                  <span>Slow Drift ({MIN_BPM})</span>
+                  <span>Flowing ({MAX_BPM})</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </SurfaceCard>
+
+        {/* 19 Animated Icon Stems Organized into 4 Clear Groups */}
         <div className="space-y-8">
           {LAYER_GROUPS.map((group) => {
             const stems = SOUND_TRACKS.filter((s) => s.group === group);
@@ -1583,7 +1923,7 @@ export const SoundStudio: React.FC = () => {
     );
     const activeWorld = SOOTHING_WORLDS[activeWorldIdx] || SOOTHING_WORLDS[0];
     const isActuallyPlaying = audioState.isPlaying && !audioState.isPaused;
-    const WorldStemIcon = SOUND_STEM_ICON_MAP[activeWorld.iconId];
+    const WorldStemIcon = getSoundStemIcon(activeWorld.iconId);
 
     const activateWorldByIndex = (nextIdx: number) => {
       const wrapped = cycleWorldIndex(nextIdx, 0, SOOTHING_WORLDS.length);
@@ -1603,6 +1943,8 @@ export const SoundStudio: React.FC = () => {
 
     const worldBackdropImage = activeAlbum
       ? activeAlbum.coverImage
+      : activeWorld.id === 'world-sahel'
+      ? SANCTUARY_IMAGES.albumSahel
       : activeWorld.id === 'world-waves'
       ? SANCTUARY_IMAGES.albumWaters
       : activeWorld.id === 'world-rain'
@@ -1769,12 +2111,17 @@ export const SoundStudio: React.FC = () => {
             </div>
           </div>
         }
-        footerNote="Swipe left or right to drift between sound worlds · Tap 8D & Mixer for spatial radar"
+        footerNote="Best experienced with headphones · Swipe left or right between sound worlds"
         sheetOpen={audioDrawerOpen}
         onCloseSheet={() => setAudioDrawerOpen(false)}
         sheetTitle="8D Soundstage & Audio Controls"
         sheetContent={
           <div className="space-y-5">
+            <HeadphoneTipBanner
+              variant="overlay"
+              title="Best with stereo headphones"
+              message="Headphones unlock smooth 8D panning around your ears, cleaner bass warmth, and crisp binaural beats without speaker rattle."
+            />
             <SpatialRadar
               layers={audioState.layers}
               hasPureTone={audioState.pureToneId !== 'none'}
@@ -1835,6 +2182,156 @@ export const SoundStudio: React.FC = () => {
               />
             </div>
 
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-xs font-medium text-white/85">
+                <span>Tone Warmth (Soft ↔ Airy)</span>
+                <span className="font-mono-tabular">{warmthHzLabel}</span>
+              </div>
+              <input
+                type="range"
+                aria-label="Tone Warmth"
+                min={0}
+                max={1}
+                step={0.02}
+                value={toneWarmth}
+                onChange={(e) => {
+                  audioEngine.unlockAudio();
+                  setToneWarmth(parseFloat(e.target.value));
+                }}
+                className="w-full accent-[#D4AF37] cursor-pointer"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-xs font-medium text-white/85">
+                <span>Melody Presence</span>
+                <span className="font-mono-tabular">{Math.round(melodyPresence * 100)}%</span>
+              </div>
+              <input
+                type="range"
+                aria-label="Melody Presence"
+                min={0}
+                max={1}
+                step={0.02}
+                value={melodyPresence}
+                onChange={(e) => {
+                  audioEngine.unlockAudio();
+                  setMelodyPresence(parseFloat(e.target.value));
+                }}
+                className="w-full accent-[#D4AF37] cursor-pointer"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-xs text-white/75 mr-1">Melody:</span>
+              {MELODY_MOOD_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  aria-pressed={melodyMood === opt.id}
+                  onClick={() => {
+                    audioEngine.unlockAudio();
+                    setMelodyMood(opt.id);
+                  }}
+                  className={`min-h-[40px] px-3 rounded-xl text-xs font-semibold cursor-pointer transition-colors ${
+                    melodyMood === opt.id
+                      ? 'bg-white text-[#16133B]'
+                      : 'bg-white/10 text-white border border-white/15 hover:bg-white/20'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-xs text-white/75 mr-1">Phasing:</span>
+              {MELODY_PHASING_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  aria-pressed={melodyPhasing === opt.id}
+                  onClick={() => {
+                    audioEngine.unlockAudio();
+                    setMelodyPhasing(opt.id);
+                  }}
+                  className={`min-h-[40px] px-3 rounded-xl text-xs font-semibold cursor-pointer transition-colors ${
+                    melodyPhasing === opt.id
+                      ? 'bg-white text-[#16133B]'
+                      : 'bg-white/10 text-white border border-white/15 hover:bg-white/20'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="space-y-2.5 pt-1 border-t border-white/10">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-xs text-white/75 mr-1">Song:</span>
+                {SONG_THEMES.map((theme) => (
+                  <button
+                    key={theme.id}
+                    type="button"
+                    aria-pressed={songThemeId === theme.id}
+                    onClick={() => {
+                      audioEngine.unlockAudio();
+                      setSongTheme(theme.id);
+                    }}
+                    className={`min-h-[38px] px-2.5 rounded-xl text-xs font-semibold cursor-pointer transition-colors ${
+                      songThemeId === theme.id
+                        ? 'bg-white text-[#16133B]'
+                        : 'bg-white/10 text-white border border-white/15 hover:bg-white/20'
+                    }`}
+                  >
+                    {theme.title}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-xs text-white/75 mr-1">Meter:</span>
+                {(['2/4', '3/4', '4/4'] as TimeSignature[]).map((meter) => (
+                  <button
+                    key={meter}
+                    type="button"
+                    aria-pressed={timeSignature === meter}
+                    onClick={() => {
+                      audioEngine.unlockAudio();
+                      setTimeSignature(meter);
+                    }}
+                    className={`min-h-[38px] px-3 rounded-xl text-xs font-semibold font-mono-tabular cursor-pointer transition-colors ${
+                      timeSignature === meter
+                        ? 'bg-white text-[#16133B]'
+                        : 'bg-white/10 text-white border border-white/15 hover:bg-white/20'
+                    }`}
+                  >
+                    {meter}
+                  </button>
+                ))}
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs font-medium text-white/85">
+                  <span>Tempo</span>
+                  <span className="font-mono-tabular">{bpm} BPM</span>
+                </div>
+                <input
+                  type="range"
+                  aria-label="Tempo BPM"
+                  min={MIN_BPM}
+                  max={MAX_BPM}
+                  step={1}
+                  value={bpm}
+                  onChange={(e) => {
+                    audioEngine.unlockAudio();
+                    setBpm(parseFloat(e.target.value));
+                  }}
+                  className="w-full accent-[#D4AF37] cursor-pointer"
+                />
+              </div>
+            </div>
+
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs text-white/75 mr-1">Timer:</span>
               {[10, 15, 30, 45, 60].map((m) => (
@@ -1887,22 +2384,22 @@ export const SoundStudio: React.FC = () => {
         }
       >
         {/* Full-Bleed Atmospheric Player Focus */}
-        <div className="flex flex-col items-center justify-center text-center max-w-lg mx-auto space-y-5 pt-[26dvh] sm:pt-[28dvh] pb-2">
+        <div className="flex flex-col items-center justify-center text-center max-w-lg mx-auto space-y-3 sm:space-y-5 pt-[8dvh] sm:pt-[22dvh] pb-1">
           {!activeAlbum && (
-            <div className="inline-flex items-center justify-center w-14 h-14 rounded-full bg-black/28 border border-white/20 shadow-lg">
-              <WorldStemIcon className="w-7 h-7 text-white" animated={isActuallyPlaying} />
+            <div className="inline-flex items-center justify-center w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-black/28 border border-white/20 shadow-lg">
+              <WorldStemIcon className="w-6 h-6 sm:w-7 sm:h-7 text-white" animated={isActuallyPlaying} />
             </div>
           )}
 
-          <div className="space-y-2">
-            <h2 className="font-display text-4xl sm:text-5xl font-semibold text-white tracking-tight drop-shadow-md">
+          <div className="space-y-1.5 sm:space-y-2">
+            <h2 className="font-display text-3xl sm:text-5xl font-semibold text-white tracking-tight drop-shadow-md leading-tight">
               {activeAlbum ? audioState.title : activeWorld.label}
             </h2>
-            <p className="text-sm sm:text-base text-white/90 max-w-sm mx-auto drop-shadow-sm">
+            <p className="text-xs sm:text-base text-white/90 max-w-sm mx-auto drop-shadow-sm">
               {audioState.subtitle}
               {freqText ? ` · ${freqText}` : ''}
             </p>
-            <div className="flex items-center justify-center gap-3 pt-1">
+            <div className="flex items-center justify-center gap-3 pt-0.5 sm:pt-1">
               <EqualizerBars active={isActuallyPlaying} barClassName="bg-white" />
               <span className="font-mono-tabular text-xs font-semibold text-white/90">
                 {audioState.isPlaying

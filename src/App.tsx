@@ -27,10 +27,12 @@ import { ProfileSettings } from './components/profile/ProfileSettings';
 import { AdminWorkspace } from './components/admin/AdminWorkspace';
 import { PersonalGoalsHub } from './components/goals/PersonalGoalsHub';
 import { GuidedVideoStudio } from './components/videos/GuidedVideoStudio';
+import { ChallengesHub } from './components/challenges/ChallengesHub';
 import { ToastViewport } from './components/ui/Primitives';
+import { AppErrorBoundary } from './components/system/AppErrorBoundary';
 
 const SanctuaryRouter: React.FC = () => {
-  const { profile, preferences, activeTab, view, toasts } = useWellness();
+  const { profile, preferences, activeTab, view, toasts, setActiveTab } = useWellness();
   const reducedMotion = useIsReducedMotion();
   const [tabState, setTabState] = useState<{
     tab: typeof activeTab;
@@ -157,6 +159,9 @@ const SanctuaryRouter: React.FC = () => {
     if (view.startsWith('profile-')) {
       return <ProfileSettings />;
     }
+    if (view === 'challenges-hub' || view.startsWith('challenge-')) {
+      return <ChallengesHub />;
+    }
     if (view.startsWith('admin-')) {
       return <AdminWorkspace />;
     }
@@ -185,7 +190,13 @@ const SanctuaryRouter: React.FC = () => {
               data-slide-enter-x={slideOffsets.enterX}
               onAnimationStart={resetViewportScroll}
             >
-              {renderView()}
+              <AppErrorBoundary
+                scope={`View:${view}`}
+                resetKey={view}
+                onGoHome={() => setActiveTab('home')}
+              >
+                {renderView()}
+              </AppErrorBoundary>
             </motion.div>
           </AnimatePresence>
         </AppShell>
@@ -196,10 +207,12 @@ const SanctuaryRouter: React.FC = () => {
 
 export default function App() {
   return (
-    <WellnessProvider>
-      <MobileThumbBarProvider>
-        <SanctuaryRouter />
-      </MobileThumbBarProvider>
-    </WellnessProvider>
+    <AppErrorBoundary scope="App">
+      <WellnessProvider>
+        <MobileThumbBarProvider>
+          <SanctuaryRouter />
+        </MobileThumbBarProvider>
+      </WellnessProvider>
+    </AppErrorBoundary>
   );
 }

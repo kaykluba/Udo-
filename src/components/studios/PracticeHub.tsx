@@ -68,8 +68,8 @@ export const PracticeHub: React.FC = () => {
     },
     {
       title: 'Sound Studio',
-      subtitle: '13 procedural stems (rain, thunder, frogs, crickets, bowls), 5 multi-track beat tapes, 528/696/40/6/3 Hz, and 6+ layer mixer.',
-      meta: '5 albums · 6+ layer live mixer',
+      subtitle: '19 hybrid stems (Fulani flute, kora, oud, mbira, balafon, udu, felt piano, stereo rain & night) with Call & Response melodies.',
+      meta: '6 albums · Story Circle mixer',
       icon: ZenBowlIcon,
       view: 'sound-home' as const,
       image: SANCTUARY_IMAGES.sound,
@@ -101,6 +101,28 @@ export const PracticeHub: React.FC = () => {
         title="Practice Studios"
         subtitle="Choose a studio for your body, breath, or evening rest."
       />
+
+      <button
+        type="button"
+        onClick={() => navigate('challenges-hub', { tab: 'practice' })}
+        className="w-full text-left rounded-2xl border border-[var(--pc-accent)]/40 bg-[var(--pc-mist)]/80 px-4 py-3.5 flex items-center justify-between gap-3 hover:border-[var(--pc-action)] transition-colors cursor-pointer"
+      >
+        <div className="min-w-0">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--pc-accent)]">
+            Guided Paths · 7 / 14 / 21 Days
+          </div>
+          <div className="text-sm sm:text-base font-display font-semibold text-[var(--pc-charcoal)] truncate">
+            7-Day Change Your Life &amp; Custom Challenges
+          </div>
+          <p className="text-xs text-[var(--pc-muted)] truncate">
+            One calm step a day — earn Calm XP, unlock badges, or create your own.
+          </p>
+        </div>
+        <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--pc-action)] shrink-0">
+          Explore
+          <ZenArrowRightIcon className="w-4 h-4" />
+        </span>
+      </button>
 
       {/* Featured Hero Studio */}
       <RevealGlide delay={0.04}>
